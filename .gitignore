@@ -13,3 +13,7 @@ temp_converting/
 texoverride.zip
 
 # private working notes, never pushed
+
+# probe files the skin/overlay investigation drops in the repo root
+dds_*.dds
+/ped_collections.tsv
