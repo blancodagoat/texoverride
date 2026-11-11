@@ -1,16 +1,5 @@
 # Changelog
 
-## 0.8.30 (2026-11-11)
-
-- The update check asks git.blancodagoat.dev, where the project lives now. Versions up to 0.8.29
-  ask GitHub, which no longer has the project, so they cannot see this release on their own:
-  download 0.8.30 once by hand, and updates work from here on.
-- The download is still only installed when its SHA-256 matches. The hash now comes from the last
-  lines of the release notes.
-- Bug reports go to the Discord: the links in the readme and the docs point there.
-- The readme no longer describes a signed GitHub build. Releases are built with `build.bat`, and
-  the notes carry the hash to check your copy against.
-
 ## 0.8.29 (2026-10-20)
 
 - Fixes Windows accounts whose name uses letters outside Windows' "language for non-Unicode
