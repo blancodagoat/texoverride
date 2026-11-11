@@ -17,7 +17,7 @@
 #pragma comment(lib, "user32.lib")   // MessageBoxA; the build links it anyway, the tests do not
 
 // ---- update check: startup query for newest release, with direct download and install ----
-// Queries GitHub releases for the latest version tag and asset. If a newer release exists,
+// Queries the project's release host (git.blancodagoat.dev) for the latest version tag and asset. If a newer release exists,
 // it can download texoverride.asi directly, verify the PE binary and its SHA-256, and swap it
 // into place so it applies on the next FiveM restart.
 // Fails silently when offline. Skipped only when the plugin is off. Since 0.8.26 there is no
@@ -25,7 +25,7 @@
 // its own (auto_update = yes) or is being offered.
 // Runs on its own thread so popups/network calls never block the streaming engine.
 
-static const char* kReleasesPage = "https://github.com/blancodagoat/texoverride/releases";
+static const char* kReleasesPage = "https://git.blancodagoat.dev/blancodagoat/texoverride/releases";
 
 int verCmp(const char* a, const char* b)   // >0 when a is newer than b
 {
@@ -46,7 +46,7 @@ struct Inet {
     explicit operator bool() const { return h != nullptr; }
 };
 
-// https only. WinHTTP follows the release's redirect to GitHub's download host on its own, and its
+// https only. WinHTTP follows any redirect to a download host on its own, and its
 // default policy refuses to follow one from https down to http, which is the policy wanted here.
 static bool parseHttpsUrl(const std::string& url, std::wstring& host, std::wstring& path)
 {
@@ -181,7 +181,7 @@ static bool installUpdate(const std::string& downloadUrl, const std::string& lat
     }
     std::string got = sha256File(dlPath);
     if (got != expectHash) {
-        LOG_ERROR(LogCategory::Update, "Downloaded update %s does not match the SHA-256 GitHub published for it (got %s, expected %s); not installed",
+        LOG_ERROR(LogCategory::Update, "Downloaded update %s does not match the SHA-256 published for it (got %s, expected %s); not installed",
                   latest.c_str(), got.c_str(), expectHash.c_str());
         deleteFile(dlPath);
         return false;
@@ -229,7 +229,7 @@ Release parseRelease(const std::string& body)
     // the asset's own download URL if it is listed, otherwise the release's standard one
     size_t assetPos = body.find("\"name\":\"texoverride.asi\"");
     if (assetPos == std::string::npos) assetPos = body.find("\"name\": \"texoverride.asi\"");
-    // Forward from the name only: GitHub emits browser_download_url last in each asset. This used
+    // Forward from the name only: browser_download_url comes after the name in each asset. This used
     // to start 200 bytes BEFORE the name, and CI uploads the .zip first, so the .zip's URL ends
     // about 250 bytes back: one longer field away from downloading the zip as the plugin.
     if (assetPos != std::string::npos) {
@@ -238,14 +238,14 @@ Release parseRelease(const std::string& body)
     }
     if (rel.url.empty()) rel.url = std::string(kReleasesPage) + "/download/" + rel.tag + "/texoverride.asi";
 
-    // Where the expected SHA-256 comes from. GitHub publishes it on the asset itself
-    // ("digest":"sha256:...", right after the asset's name), and that is the source of truth: it
-    // cannot be edited, and it cannot be lost. The release notes carry the same hash from CI as
-    // "<64 hex> *texoverride.asi", but the notes are prose, and re-uploading them by hand after a
-    // wording fix drops the CI footer with the hash in it. That happened to 0.8.14 and it left
-    // every 0.8.13 install unable to update itself. Notes are now only the fallback.
+    // Where the expected SHA-256 comes from. The release notes end with a footer line,
+    // "<64 hex> *texoverride.asi", and since the move to git.blancodagoat.dev that is the source:
+    // its release answer has no per-asset hash. A host that does publish one on the asset itself
+    // ("digest":"sha256:...", right after the asset's name) is still read first. The footer is
+    // prose, so re-uploading the notes by hand after a wording fix can drop it. That happened to
+    // 0.8.14 and it left every 0.8.13 install unable to update itself: keep the footer.
     if (assetPos != std::string::npos) {
-        // Bounded by this asset's own browser_download_url, which GitHub emits after digest, so
+        // Bounded by this asset's own browser_download_url, which comes after digest, so
         // the hash can never be read off the .zip entry sitting next to it.
         size_t end = body.find("\"browser_download_url\"", assetPos);
         size_t sha = body.find("\"digest\":\"sha256:", assetPos);
@@ -270,9 +270,9 @@ static std::string fetchLatestRelease()
     Inet s(WinHttpOpen(L"texoverride", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
     if (!s) return body;
     WinHttpSetTimeouts(s.h, 5000, 5000, 5000, 5000);
-    Inet c(WinHttpConnect(s.h, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0));
+    Inet c(WinHttpConnect(s.h, L"git.blancodagoat.dev", INTERNET_DEFAULT_HTTPS_PORT, 0));
     if (!c) return body;
-    Inet r(WinHttpOpenRequest(c.h, L"GET", L"/repos/blancodagoat/texoverride/releases/latest",
+    Inet r(WinHttpOpenRequest(c.h, L"GET", L"/api/v1/repos/blancodagoat/texoverride/releases/latest",
                               nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE));
     if (r && WinHttpSendRequest(r.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, nullptr, 0, 0, 0)
           && WinHttpReceiveResponse(r.h, nullptr)) {
@@ -290,7 +290,7 @@ static void openReleasesPage()
 static void updateCheck()
 {
     Release rel = parseRelease(fetchLatestRelease());
-    if (rel.tag.empty()) { LOG_DEBUG(LogCategory::Update, "Update check: could not reach GitHub (offline?)"); return; }
+    if (rel.tag.empty()) { LOG_DEBUG(LogCategory::Update, "Update check: could not reach the release server (offline?)"); return; }
     const char* lv = (rel.tag[0] == 'v' || rel.tag[0] == 'V') ? rel.tag.c_str() + 1 : rel.tag.c_str();
     if (verCmp(lv, TEXOVERRIDE_VERSION) <= 0) {
         LOG_INFO(LogCategory::Update, "Plugin is up to date (latest %s)", rel.tag.c_str());

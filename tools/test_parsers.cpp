@@ -1,4 +1,4 @@
-// The hand-written parsers and pure functions: verCmp, the GitHub release scrape (the hash check
+// The hand-written parsers and pure functions: verCmp, the release scrape (the hash check
 // on a self-updating binary hangs off it), RSC7 page-flag sizes, joaat, the overlays.xml reader,
 // the collection and type classifiers, and the UTF-8 path layer with a real non-ASCII folder.
 // Build with tools\run_tests.bat.
@@ -34,19 +34,28 @@ static void releases()
     assert(r.url == "https://x/texoverride.asi");   // never the zip sitting in front of it
     assert(r.sha == asiSha);
 
-    // no digest on the asset: the CI footer in the notes is the fallback
+    // no digest on the asset: the footer in the notes carries the hash
     r = parseRelease("{\"tag_name\":\"v0.8.30\",\"body\":\"" + asiSha + " *texoverride.asi\"}");
     assert(r.sha == asiSha);
-    assert(r.url == "https://github.com/blancodagoat/texoverride/releases/download/v0.8.30/texoverride.asi");
+    assert(r.url == "https://git.blancodagoat.dev/blancodagoat/texoverride/releases/download/v0.8.30/texoverride.asi");
 
     // the zip's digest must never be taken for the asi's
     r = parseRelease("{\"tag_name\":\"v1.0.0\",\"assets\":[{\"name\":\"texoverride.asi\",\"browser_download_url\":\"https://x/a\"},"
                      "{\"name\":\"texoverride.zip\",\"digest\":\"sha256:" + zipSha + "\"}]}");
     assert(r.sha.empty());
 
-    // uppercase or short hex is not what GitHub emits: no hash, so nothing installs
+    // uppercase or short hex is not a hash we publish: no hash, so nothing installs
     r = parseRelease("{\"tag_name\":\"v1.0.0\",\"body\":\"" + std::string(64, 'A') + " *texoverride.asi\"}");
     assert(r.sha.empty());
+
+    // shaped like the answer from git.blancodagoat.dev: the .asi listed first, no digest on
+    // either asset, the hash in the notes footer with its newlines still escaped
+    r = parseRelease("{\"id\":40,\"tag_name\":\"v0.8.30\",\"name\":\"v0.8.30\",\"body\":\"## 0.8.30\n\nSHA-256:\n\n```\n" + asiSha + " *texoverride.asi\n" + zipSha + " *texoverride.zip\n```\",\"assets\":["
+                     "{\"id\":3,\"name\":\"texoverride.asi\",\"size\":432640,\"browser_download_url\":\"https://h/dl/texoverride.asi\",\"type\":\"attachment\"},"
+                     "{\"id\":4,\"name\":\"texoverride.zip\",\"size\":258823,\"browser_download_url\":\"https://h/dl/texoverride.zip\",\"type\":\"attachment\"}]}");
+    assert(r.tag == "v0.8.30");
+    assert(r.url == "https://h/dl/texoverride.asi");
+    assert(r.sha == asiSha);                       // never the zip's line under it
 
     assert(parseRelease("").tag.empty());
     assert(parseRelease("<html>rate limited</html>").tag.empty());

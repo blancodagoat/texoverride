@@ -5,7 +5,7 @@
 
 int verCmp(const char* a, const char* b);   // >0 when a is newer than b
 
-// What the GitHub "latest release" answer says, scraped without a JSON library.
+// What the release host's "latest release" answer says, scraped without a JSON library.
 struct Release {
     std::string tag;   // "v0.8.29"; empty = the answer had none (offline, rate limited)
     std::string url;   // texoverride.asi's download URL

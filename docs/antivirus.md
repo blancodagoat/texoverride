@@ -22,18 +22,16 @@ What you can do:
 
 - Check it yourself. Upload the file to [VirusTotal](https://www.virustotal.com). A handful of
   engines flagging it while the majority do not is what a false positive looks like.
-- Compare the file. Every release is built by GitHub Actions from the source in this repository,
-  and the release notes list the SHA-256 of the file so you can check the one you downloaded is
-  the one that was built. You do not have to take that on trust either. Each release is signed
-  with build provenance, so with [GitHub CLI](https://cli.github.com) installed you can ask for
-  proof that this exact file came out of this repository:
+- Compare the file. Every release is built from the source in this repository with `build.bat`,
+  and the release notes end with the SHA-256 of the file, so you can check the one you downloaded
+  is the one that was built:
 
   ```
-  gh attestation verify texoverride.asi --repo blancodagoat/texoverride
+  certutil -hashfile texoverride.asi SHA256
   ```
 
-  If someone hands you a `texoverride.asi` from anywhere else and that command fails, do not run
-  it. That is the check worth doing, because a tampered copy is the one real risk here.
+  If someone hands you a `texoverride.asi` from anywhere else and the hash does not match, do not
+  run it. That is the check worth doing, because a tampered copy is the one real risk here.
 - Build it yourself. `build.bat` needs only the free Visual Studio Build Tools. Then the file on
   your disk is one you made.
 - Report it. If Defender flagged it, submitting it at
@@ -135,7 +133,7 @@ To find out what is blocking it when nothing admits to it, use Process Monitor:
    touching the file right before the failure is the answer). `ACCESS DENIED` names the blocker
    directly. `NAME NOT FOUND` means FiveM is looking in a different plugins folder than the one
    you put the file in.
-5. To keep the evidence: File > Save, PML format, and attach it to a GitHub issue.
+5. To keep the evidence: File > Save, PML format, and post it in the [Discord](https://discord.gg/NHke2BwRA6) with your report.
 
 What this project will not do is obfuscate, pack, or otherwise dress the file up to slip past
 scanners. That is what actual malware does, it makes detections worse rather than better, and it

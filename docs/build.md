@@ -33,10 +33,10 @@ FX_ASI_BUILD 3788 BEGIN "\0" END
 When FiveM moves to a new game build, add a line with the new number and rebuild, or the plugin
 silently stops loading. This is why community ASIs go dead after every update.
 
-### CI builds
+### Release builds
 
-GitHub Actions builds every push, so you can grab a fresh `texoverride.asi` from the Actions tab
-without installing anything. Pushing a tag like `v0.2.0` builds and publishes a release with the
-binary attached.
+Releases are built on the maintainer's machine with the same `build.bat`, after `tools\run_tests.bat`
+passes, and published by hand with the binary attached. The build is reproducible: the same source
+and the same compiler version give the same bytes, and each release's notes end with the SHA-256.
 
 [Back to the README](../README.md)

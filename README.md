@@ -23,9 +23,9 @@ does it on your computer.
 This is a working proof of concept. It has worked in real play sessions, and it will still break
 in ways nobody has hit yet. When it breaks, the log file is built to tell us why.
 
-If something goes wrong, [open a bug report](../../issues/new/choose). The form asks for two
-things: what you expected to happen, and the contents of `plugins/texoverride.log`. That is
-usually enough to fix it.
+If something goes wrong, post in the [Discord](https://discord.gg/NHke2BwRA6) with two things:
+what you expected to happen, and the contents of `plugins/texoverride.log`. That is usually
+enough to fix it.
 
 The log is safe to paste publicly. It never contains your Windows user name or anything else about
 your computer.
@@ -85,8 +85,8 @@ That message means Windows refused the file before a single line of the plugin r
 5. **Check your pure mode setting.** Open `FiveM.app\CitizenFX.ini`. If it says `PureLevel=1` or
    `PureLevel=2`, set it to `PureLevel=0` and start FiveM again.
 
-Still stuck after all five? [Open a report](../../issues/new/choose), pick "Plugin will not load",
-and bring your answers.
+Still stuck after all five? Post in the [Discord](https://discord.gg/NHke2BwRA6), say the plugin
+will not load, and bring your answers.
 
 ## What you can replace
 
@@ -192,9 +192,9 @@ list. Either way it is only your own screen: the server and other players see no
 
 ## Update check
 
-At startup the plugin asks GitHub one question: what is the newest release number? If a newer
+At startup the plugin asks git.blancodagoat.dev one question: what is the newest release number? If a newer
 version is out, a small popup tells you and asks if you want it downloaded and installed for you.
-Yes downloads the new `.asi` from the GitHub release, checks that its SHA-256 matches the one
+Yes downloads the new `.asi` from the release, checks that its SHA-256 matches the one
 printed in the release notes, and puts it in place. It takes effect on your next FiveM restart. No
 opens the releases page in your browser instead, and Cancel skips it. If a download does not match
 the hash, nothing is installed and the log says so.
@@ -297,15 +297,17 @@ unsigned file that almost nobody has run yet.
 Names like `Wacatac`, `Injector` or `Trojan:Win32/Wacatac.B!ml` mean a heuristic fired, not that
 something was found. The `!ml` on the end literally means a machine learning guess.
 
-Every release is built by GitHub Actions from the source in this repository and signed with build
-provenance, so you can ask for proof that the file you have came out of here:
+Every release is built from the source in this repository with `build.bat`, and its release notes
+end with the SHA-256 of the file. Check the one you have against it:
 
 ```
-gh attestation verify texoverride.asi --repo blancodagoat/texoverride
+certutil -hashfile texoverride.asi SHA256
 ```
 
-If someone hands you a `texoverride.asi` from anywhere else and that command fails, do not run it.
-That is the check worth doing, because a tampered copy is the one real risk here.
+If someone hands you a `texoverride.asi` from anywhere else and the hash does not match, do not run
+it. That is the check worth doing, because a tampered copy is the one real risk here. The build is
+also reproducible: the same source and the same compiler version give the same bytes, so you can
+build it yourself and compare.
 
 **[The rest, including what to keep switched on in Windows Security](docs/antivirus.md)**
 
