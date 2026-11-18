@@ -192,10 +192,10 @@ list. Either way it is only your own screen: the server and other players see no
 
 ## Update check
 
-At startup the plugin asks git.blancodagoat.dev one question: what is the newest release number? If a newer
+At startup the plugin asks GitHub one question: what is the newest release number? If a newer
 version is out, a small popup tells you and asks if you want it downloaded and installed for you.
 Yes downloads the new `.asi` from the release, checks that its SHA-256 matches the one
-printed in the release notes, and puts it in place. It takes effect on your next FiveM restart. No
+GitHub published for it, and puts it in place. It takes effect on your next FiveM restart. No
 opens the releases page in your browser instead, and Cancel skips it. If a download does not match
 the hash, nothing is installed and the log says so.
 

@@ -37,7 +37,7 @@ static void releases()
     // no digest on the asset: the footer in the notes carries the hash
     r = parseRelease("{\"tag_name\":\"v0.8.30\",\"body\":\"" + asiSha + " *texoverride.asi\"}");
     assert(r.sha == asiSha);
-    assert(r.url == "https://git.blancodagoat.dev/blancodagoat/texoverride/releases/download/v0.8.30/texoverride.asi");
+    assert(r.url == "https://github.com/blancodagoat/texoverride/releases/download/v0.8.30/texoverride.asi");
 
     // the zip's digest must never be taken for the asi's
     r = parseRelease("{\"tag_name\":\"v1.0.0\",\"assets\":[{\"name\":\"texoverride.asi\",\"browser_download_url\":\"https://x/a\"},"
@@ -48,7 +48,7 @@ static void releases()
     r = parseRelease("{\"tag_name\":\"v1.0.0\",\"body\":\"" + std::string(64, 'A') + " *texoverride.asi\"}");
     assert(r.sha.empty());
 
-    // shaped like the answer from git.blancodagoat.dev: the .asi listed first, no digest on
+    // shaped like a release with no per-asset digest (the Forgejo answer): the .asi listed first, no digest on
     // either asset, the hash in the notes footer with its newlines still escaped
     r = parseRelease("{\"id\":40,\"tag_name\":\"v0.8.30\",\"name\":\"v0.8.30\",\"body\":\"## 0.8.30\n\nSHA-256:\n\n```\n" + asiSha + " *texoverride.asi\n" + zipSha + " *texoverride.zip\n```\",\"assets\":["
                      "{\"id\":3,\"name\":\"texoverride.asi\",\"size\":432640,\"browser_download_url\":\"https://h/dl/texoverride.asi\",\"type\":\"attachment\"},"

@@ -54,7 +54,7 @@ The path handed to the game is a plain absolute path, which FiveM's VFS opens wi
 The game reads the whole resource from your file (header, page flags, data), so there is no size
 or flag mismatch to manage.
 
-The plugin makes exactly one network request: at startup it asks git.blancodagoat.dev for the newest
+The plugin makes exactly one network request: at startup it asks GitHub for the newest
 release number (see [Update check](../README.md#update-check)). Nothing else is transmitted anywhere, and nothing is
 ever sent to the game server. The plugin reads a local folder and changes what your client draws.
 Other players keep seeing whatever the server streams.
