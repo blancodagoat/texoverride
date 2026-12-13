@@ -185,6 +185,14 @@ tbody th { font-weight: 500; }
 td { color: var(--body); }
 td code { background: none; padding: 0; }
 
+.cards { list-style: none; padding: 0; margin-top: 32px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 18px 20px; border-radius: 10px; background: var(--soft); box-shadow: var(--ring); color: var(--text); text-decoration: none; transition: background-color 150ms ease, box-shadow 150ms ease; }
+.card:hover { color: var(--text); background: var(--raised); box-shadow: inset 0 0 0 1px #ffffff3d; }
+.card-title { font-weight: 600; font-size: 16px; line-height: 24px; letter-spacing: -0.3px; }
+.card-desc { color: var(--body); font-size: 14px; line-height: 20px; }
+.card-meta { color: var(--dim); font-size: 13px; line-height: 20px; margin-top: 6px; }
+.card-meta code { color: var(--body); }
+
 .limits { background: var(--soft); border-radius: 12px; box-shadow: var(--ring); padding: 32px; }
 .limits h3 { margin-bottom: 16px; }
 .limits p { color: var(--body); font-size: 14px; line-height: 22px; letter-spacing: -0.2px; margin-top: 14px; }
@@ -283,6 +291,7 @@ td code { background: none; padding: 0; }
   .mesh-stage { padding: 48px 0 56px; }
   .pane, .limits, .verify { padding: 20px 16px; }
   .features { grid-template-columns: minmax(0, 1fr); margin-top: 24px; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
   .nav-row { gap: 8px; }
   th, td { padding: 10px; }
   thead th:nth-child(2), tbody td:nth-child(2) { width: 34%; }

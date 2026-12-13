@@ -19,12 +19,22 @@ SITE_URL = "https://blancodagoat.github.io/texoverride"
 GROUPS = [
     ("Using it", [
         ("md", "README.md", "index.html", "Guide"),
-        ("md", "docs/replacing-files.md", "replacing-files.html", "Replacing files"),
         ("md", "COLLECTIONS.md", "collections.html", "Collection names"),
         ("md", "docs/reading-the-log.md", "reading-the-log.html", "Reading the log"),
         ("md", "docs/textures-and-budget.md", "textures-and-budget.html", "Textures and memory"),
         ("md", "docs/antivirus.md", "antivirus.html", "Antivirus"),
         ("text", "tools/tex_overrides_README.txt", "folder-readme.html", "The readme in the zip"),
+    ]),
+    ("Guides", [
+        ("md", "docs/replacing-files.md", "replacing-files.html", "All guides"),
+        ("md", "docs/guides/clothes.md", "clothes.html", "Clothes"),
+        ("md", "docs/guides/tattoos.md", "tattoos.html", "Tattoos"),
+        ("md", "docs/guides/weapons.md", "weapons.html", "Weapons"),
+        ("md", "docs/guides/props.md", "props.html", "Props"),
+        ("md", "docs/guides/vehicles.md", "vehicles.html", "Vehicles"),
+        ("md", "docs/guides/animals.md", "animals.html", "Animals"),
+        ("md", "docs/guides/animations.md", "animations.html", "Animations"),
+        ("md", "docs/guides/cant-do.md", "cant-do.html", "What it can't do"),
     ]),
     ("Lookup tables", [
         ("tsv", "docs/overlay_index.tsv", "overlay-index.html", "Tattoos and overlays"),

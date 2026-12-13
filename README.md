@@ -394,7 +394,8 @@ tools/make-zip.ps1      packs the release zip, folder list read from COLLECTIONS
 tools/run_tests.bat     builds and runs every test in tools/, used as the gate in CI
 tools/build_site.py     builds the website from site/ and the documents in this repository
 site/                   the website's front page, styles and fonts
-docs/replacing-files.md       step by step for clothes, tattoos, animations, weapons, props, vehicles
+docs/replacing-files.md       the guides index: one row per thing you can replace
+docs/guides/                  one short step by step guide each: clothes, tattoos, weapons, props, vehicles, animals, animations, limits
 docs/reading-the-log.md       what every line in texoverride.log means
 docs/textures-and-budget.md   why textures go missing, and the memory ceiling
 docs/how-it-works.md          the streaming layer, and why FiveM allows this

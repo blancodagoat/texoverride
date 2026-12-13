@@ -24,6 +24,7 @@
     <a class="wordmark" href="#top">texoverride</a>
     <nav aria-label="On this page" class="nav-links">
       <a href="#replace">What you can replace</a>
+      <a href="docs/replacing-files.html">Guides</a>
       <a href="#install">Install</a>
       <a href="#risk">Ban risk</a>
       <a href="#trouble">Help</a>
@@ -93,24 +94,19 @@ _settings.txt</code></pre>
   <div class="wrap split">
     <div>
       <p class="path">tex_overrides/</p>
-      <h2>Eight kinds of file, one folder.</h2>
-      <p class="sub">Most files go straight in under their own name. Clothes and animals go in a subfolder, and the zip already has one made for every collection, so you never have to guess a name.</p>
-      <div class="table-frame">
-        <table>
-          <thead><tr><th scope="col">What</th><th scope="col">Where it goes</th><th scope="col">Files</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Clothes</th><td>a subfolder, such as <code>mp_m_freemode_01/</code></td><td><code>.ydd .ytd</code></td></tr>
-            <tr><th scope="row">Animals</th><td>a subfolder, such as <code>a_c_husky/</code></td><td><code>.ydd .ytd .ymt</code></td></tr>
-            <tr><th scope="row">Tattoos</th><td>straight in</td><td><code>.ytd</code></td></tr>
-            <tr><th scope="row">Where a tattoo sits, and how big it is</th><td>straight in</td><td><code>.xml</code></td></tr>
-            <tr><th scope="row">Animations</th><td>straight in</td><td><code>.ycd</code></td></tr>
-            <tr><th scope="row">Firearms</th><td>straight in</td><td><code>.ydr .ytd</code></td></tr>
-            <tr><th scope="row">Props</th><td>straight in</td><td><code>.ydr .yft .ytd</code></td></tr>
-            <tr><th scope="row">Vehicles</th><td>straight in</td><td><code>.yft .ydr .ytd</code></td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="after"><a href="docs/replacing-files.html">Step by step for each one, with examples</a></p>
+      <h2>What do you want to change?</h2>
+      <p class="sub">Pick one for a short step by step guide. Most files go straight into <code>tex_overrides</code> under their own name. Clothes and animals go in a folder, and the zip already has one made for every collection.</p>
+      <ul class="cards">
+        <li><a class="card" href="docs/clothes.html"><span class="card-title">Clothes</span><span class="card-desc">Tops, trousers, shoes, hats</span><span class="card-meta">a folder <code>.ydd .ytd</code></span></a></li>
+        <li><a class="card" href="docs/tattoos.html"><span class="card-title">Tattoos</span><span class="card-desc">Swap the art of any tattoo</span><span class="card-meta">straight in <code>.ytd</code></span></a></li>
+        <li><a class="card" href="docs/tattoos.html#move-resize-or-turn-a-tattoo"><span class="card-title">Tattoo position</span><span class="card-desc">Move, resize or turn one, live</span><span class="card-meta">straight in <code>.xml</code></span></a></li>
+        <li><a class="card" href="docs/weapons.html"><span class="card-title">Weapons</span><span class="card-desc">Guns and melee, model or skin</span><span class="card-meta">straight in <code>.ydr .ytd</code></span></a></li>
+        <li><a class="card" href="docs/props.html"><span class="card-title">Props</span><span class="card-desc">Phones, radios, boxes, doors</span><span class="card-meta">straight in <code>.ydr .yft .ytd</code></span></a></li>
+        <li><a class="card" href="docs/vehicles.html"><span class="card-title">Vehicles</span><span class="card-desc">Cars, bikes, boats, aircraft</span><span class="card-meta">straight in <code>.yft .ytd</code></span></a></li>
+        <li><a class="card" href="docs/animals.html"><span class="card-title">Animals</span><span class="card-desc">Dogs, cats and server pets</span><span class="card-meta">a folder or straight in <code>.ydd .ytd .yft .ymt</code></span></a></li>
+        <li><a class="card" href="docs/animations.html"><span class="card-title">Animations</span><span class="card-desc">Emotes your server streams</span><span class="card-meta">straight in <code>.ycd</code></span></a></li>
+      </ul>
+      <p class="after"><a href="docs/replacing-files.html">All guides on one page</a></p>
     </div>
 
     <aside class="limits" aria-labelledby="limits-title">
@@ -124,7 +120,7 @@ _settings.txt</code></pre>
       </ul>
       <p><strong>Other players' screens.</strong> They and the server see no difference. That is the point of it, and also the limit.</p>
       <p><strong>Instant swaps.</strong> Once the game has loaded a file it keeps it, so changing that file needs a restart. A tattoo's position is the exception.</p>
-      <p><a href="docs/index.html#limitations">All the limitations</a></p>
+      <p><a href="docs/cant-do.html">Everything it can't do</a></p>
     </aside>
   </div>
 </section>
