@@ -10,7 +10,7 @@ does it on your computer.
 
 **Start here:** [Install](#install) &middot; [What you can replace](#what-you-can-replace) &middot; [Settings](#settings) &middot; [Expect bugs](#expect-bugs)
 
-**Something is wrong:** [It will not load](#it-says-couldnt-load-texoverrideasi) &middot; [Textures gone or stuck blurry](#textures-gone-everything-stuck-on-low-detail) &middot; [Your antivirus flagged it](#why-your-antivirus-may-call-it-a-trojan) &middot; [Reading the log](#reading-the-log)
+**Something is wrong:** [It will not load](#it-says-couldnt-load-texoverrideasi) &middot; [Game build not supported](#it-says-does-not-claim-to-support-game-build) &middot; [Textures gone or stuck blurry](#textures-gone-everything-stuck-on-low-detail) &middot; [Your antivirus flagged it](#why-your-antivirus-may-call-it-a-trojan) &middot; [Reading the log](#reading-the-log)
 
 **While you play:** [Changing files as the game runs](#changing-files-while-the-game-runs) &middot; [Keeping FiveM's text out of screenshots](#keeping-fivems-corner-text-out-of-screenshots) &middot; [Update check](#update-check) &middot; [Turning it off](#turning-it-off)
 
@@ -87,6 +87,31 @@ That message means Windows refused the file before a single line of the plugin r
 
 Still stuck after all five? Post in the [Discord](https://discord.gg/NHke2BwRA6), say the plugin
 will not load, and bring your answers.
+
+## It says "does not claim to support game build"
+
+The full message in the F8 console reads like `this ASI plugin does not claim to support game
+build 3889`. It means your copy of `texoverride.asi` is older than the game build FiveM is
+running. Every release lists the builds it supports, and FiveM refuses a plugin whose list does not
+include the current one.
+
+This usually happens with texture packs that come with their own copy of `texoverride.asi`.
+That copy is whatever version was current when the pack was made, and it does not update itself
+because it never gets to load.
+
+The fix is to replace the plugin, not the pack:
+
+1. Close FiveM.
+2. Download `texoverride.asi` from the latest [release](../../releases/latest).
+3. Put it in `FiveM.app\plugins` in place of the old one.
+4. Leave the pack's `tex_overrides` folder as it is. Its files work with the new plugin.
+5. Start FiveM.
+
+Do not try to edit the old file to add the build number. FiveM would load it, but you would be
+running an old version with bugs that have since been fixed, some of which crashed the game.
+
+If you make packs: leave `texoverride.asi` out and link to the releases page instead, so
+nobody gets stuck on an old copy.
 
 ## What you can replace
 
