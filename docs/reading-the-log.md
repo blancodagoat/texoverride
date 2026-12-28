@@ -1,5 +1,8 @@
 # Reading the log
 
+The quickest way is the [log checker](https://blancodagoat.github.io/texoverride/docs/check-log.html).
+Give it your log and it says what is wrong. The file stays on your computer.
+
 ## Reading the log
 
 Everything the plugin does is written to `plugins/texoverride.log`. The file starts fresh on every
@@ -50,6 +53,9 @@ nobody has to ask you to turn something on and send the log again.
 | `RECLAIM: slot (old -> ours)` | The game tried to take an item back; the plugin re-took it |
 | `LOADED: slot from the GAME file` | The game read its own copy of that file before the plugin held the slot. Yours shows once the game reloads it, or after a restart |
 | `MOVED: slot no longer lives at id=...` | The game freed that slot and reused the index; the plugin follows the name instead of writing into it |
+| `HALF INSTALLED: file has no texture` | A clothing model with no matching texture anywhere. Copy the mod's `.ytd` files in beside the `.ydd` |
+| `HALF INSTALLED: a is yours but b is not` | The model has a close-up copy (`_hi`) and only one of the two is yours, so the original shows at some distances |
+| `Texture pool is N% full` | Texture memory is nearly used up. The line says whether your files or the server are the reason |
 | `REDIRECT name -> file` | A server file was swapped for yours |
 | `PLACEMENT: ...` | A tattoo position change was applied |
 | `LIVE-ADD` / `LIVE-TAKEOVER` / `LIVE-UPDATE` | A file you changed while playing was picked up |
@@ -57,7 +63,7 @@ nobody has to ask you to turn something on and send the log again.
 | `Server file: name [overridable...]` | A loose file the server streams that you can replace |
 | `Other server files ... counted, not listed` | How many streamed files the plugin can never touch |
 | `Update available` / `Plugin is up to date` | Whether you have the newest version |
-| `Heartbeat (beat N) ...` | The plugin is still running |
+| `Heartbeat (beat N) ...` | The plugin is still running. `recheck` is how long the once a second check of your files took at worst |
 | `pattern NOT FOUND` | The game updated; the plugin needs an update |
 
 The three tags on a `Server collection` line mean:

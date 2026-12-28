@@ -381,6 +381,26 @@ td code { background: none; padding: 0; }
   .nav-github { display: none; }
 }
 
+/* log checker */
+.drop { border: 1px dashed #ffffff3d; border-radius: 10px; background: var(--soft); padding: 24px; margin: 24px 0 16px; }
+.drop[hidden], #log-lines[hidden] { display: none; }
+.drop.over { border-color: var(--link); background: var(--raised); }
+.drop label { display: block; font-weight: 500; margin-bottom: 12px; }
+.drop input { max-width: 100%; min-height: 44px; color: var(--body); font: 400 14px/20px var(--sans); }
+.drop input::file-selector-button { min-height: 44px; margin-right: 12px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--text); color: var(--canvas); font: 500 14px/20px var(--sans); cursor: pointer; }
+.drop p { font-size: 14px; line-height: 20px; margin: 12px 0 0; }
+#log-verdict:focus { outline: none; }
+.facts { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0 0 24px; }
+.facts dt { color: var(--dim); font-size: 13px; line-height: 20px; }
+.facts dd { font-weight: 500; }
+.finding { border-radius: 10px; background: var(--soft); box-shadow: var(--ring); padding: 18px 20px; margin-bottom: 12px; }
+.finding h3 { margin: 0 0 4px; }
+.finding > :last-child { margin-bottom: 0; }
+.finding .finding-level { font: 400 12px/16px var(--mono); margin-bottom: 6px; color: var(--dim); }
+.finding-bad .finding-level { color: #ff7b72; }
+.finding-warn .finding-level { color: #e3b341; }
+#log-lines { max-height: 60vh; overflow-y: auto; }
+
 /* landing nav: the docs button only shows where the link row is hidden */
 .nav-docs { display: none; }
 @media (max-width: 959px) { .nav-docs { display: inline-flex; } }

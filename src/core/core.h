@@ -6,3 +6,6 @@
 // hook; BeatLoop is the background thread that does everything else (see core.cpp).
 bool SetupSafe();
 DWORD WINAPI BeatLoop(LPVOID);
+
+// Game main thread, once a second: claims from there if the streaming hook goes quiet too early.
+void claimFallbackTick();

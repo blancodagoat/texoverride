@@ -7,6 +7,7 @@
 #include "core/pattern.h"
 #include "core/cfx.h"
 #include "streaming/gate.h"
+#include "streaming/halves.h"
 #include "streaming/budget.h"
 #include "streaming/streaming.h"
 #include "features/placement.h"
@@ -35,6 +36,7 @@ static long g_lateBinds = 0;                // beat thread only
 static volatile long g_collOther = 0;
 static std::unordered_set<std::string> g_collSeen;   // under g_cs
 static bool g_didRegister = false;                   // under g_cs
+static volatile LONG64 g_lastStreamCall = 0;         // tick of the newest hook call
 static bool g_captured = false;                      // under g_cs
 static bool g_watcherStarted = false;                // beat thread only
 
@@ -46,7 +48,7 @@ static bool g_watcherStarted = false;                // beat thread only
 // while the game kept drawing its own file. Wait for the store to start answering before
 // claiming. The probe is two base-game names that have shipped in streamedpeds_mp.rpf since
 // launch, so it does not depend on what the user happens to have in tex_overrides.
-static bool storeAnswersNames()
+static bool storeKnowsProbe()
 {
     static const char* kProbe[] = { "mp_f_freemode_01/head_diff_000_a_whi.ytd",
                                     "mp_f_freemode_01/head_000_r.ydd" };
@@ -54,6 +56,12 @@ static bool storeAnswersNames()
         int why = SLOT_OK;
         if (validStreamingId(targetStreamingId(probe, &why))) return true;
     }
+    return false;
+}
+
+static bool storeAnswersNames()
+{
+    if (storeKnowsProbe()) return true;
     // Never trade the claim away entirely: the whole point of claiming early is to be holding the
     // slot before the server's own mount arrives. If the store still says nothing by the deadline,
     // claim on the old terms and say so, because an unpinned claim still beats no claim.
@@ -196,6 +204,71 @@ static void claimAll()
     InterlockedExchange(&g_idsReady, 1);
 }
 
+// The hook only claims when a stream call arrives AFTER the store starts answering. FiveM's own
+// font file is often the only call before that, so on a server that streams nothing the second
+// call never comes and no override is ever claimed. This is the way out: the game's main thread,
+// which is where Cfx makes its own late registrations, claims once the store has been answering
+// for a minute and the hook still has not. On an ordinary server the hook gets there first.
+void claimFallbackTick()
+{
+    static ULONGLONG since = 0;
+    if (g_off || g_idsReady || !o_regRaw || !g_mgr) return;
+    if (!g_scanDone || WaitForSingleObject(g_scanDone, 0) != WAIT_OBJECT_0) return;
+    if (!storeKnowsProbe()) { since = 0; return; }
+    const ULONGLONG now = GetTickCount64();
+    if (!since) since = now;
+    if (now - since < 60000) return;
+    CsLock lk(g_cs);
+    if (g_didRegister) return;
+    g_didRegister = true;
+    LOG_INFO(LogCategory::Claim, "The server has streamed nothing for a minute; claiming your files without waiting for it");
+    claimAll();
+}
+
+// Says which mods are only half here. A model with no texture claims its slot, loads and reads as
+// a success on every other line of this log, and looks broken in game. Beat thread, once, and only
+// after streaming has been quiet for a minute: a server's own textures count as present, and they
+// are not known until its files are in. Ten minutes is the limit for a server that never goes quiet.
+static void reportHalvesIfDue()
+{
+    static bool done = false;
+    static ULONGLONG claimedAt = 0;
+    if (done || !g_idsReady) return;
+    const ULONGLONG now = GetTickCount64();
+    if (!claimedAt) claimedAt = now;
+    const ULONGLONG last = (ULONGLONG)InterlockedCompareExchange64(&g_lastStreamCall, 0, 0);
+    if (now - claimedAt < 60000) return;
+    if (now < last + 60000 && now - claimedAt < 600000) return;
+    done = true;
+
+    std::vector<std::string> keys;
+    {
+        CsLock lk(g_cs);
+        for (auto& ov : g_ovs) keys.push_back(lower(ov.slot));
+    }
+    // Only a clear "never heard of it" counts as missing. A lookup that failed for any other
+    // reason says nothing about the file, so it must not turn into a warning.
+    std::vector<Half> halves = findHalves(keys, [](const std::string& k) {
+        int why = SLOT_OK;
+        targetStreamingId(k.c_str(), &why);
+        return why != SLOT_NO_NAME;
+    });
+    int shown = 0;
+    for (auto& h : halves) {
+        if (++shown > 50) break;
+        if (h.kind == Half::NoTexture)
+            LOG_WARN(LogCategory::Verify, "HALF INSTALLED: %s has no texture. Looked for %s (or another ending) in tex_overrides, the game and the server", h.have.c_str(), h.want.c_str());
+        else if (h.kind == Half::StockHi)
+            LOG_WARN(LogCategory::Verify, "HALF INSTALLED: %s is yours but %s is not, so the original model comes back up close", h.have.c_str(), h.want.c_str());
+        else
+            LOG_WARN(LogCategory::Verify, "HALF INSTALLED: %s is yours but %s is not, so the original model shows from further away", h.have.c_str(), h.want.c_str());
+    }
+    if (halves.size() > 50)
+        LOG_WARN(LogCategory::Verify, "HALF INSTALLED: %zu in total, first 50 listed", halves.size());
+    else if (halves.empty() && !keys.empty())
+        LOG_INFO(LogCategory::Verify, "No half installed mods found");
+}
+
 // MAP: one line per distinct thing the server streams. Hook thread, under g_cs. This is the
 // discovery channel: names we REFUSE have to appear too, or a refused collection reads exactly
 // like one the server never streamed, and a user's log is the only way we ever learn about a
@@ -254,6 +327,7 @@ static uint32_t* regRawImpl(uint32_t* fileId, const char* name, bool b1, const c
     const std::string key = lower(asName);
 
     waitForScan();
+    InterlockedExchange64(&g_lastStreamCall, (LONG64)GetTickCount64());
     {
         CsLock lk(g_cs);
         // capture the flag values a real streamed call uses
@@ -358,10 +432,10 @@ static void connectFirstLoad()
     cfxConnect(ev, [] {
         LOG_DEV(LogCategory::Core, "OnFirstLoadCompleted fired (idsReady=%ld)", (long)g_idsReady);
         InterlockedExchange(&g_firstLoadDone, 1);
-        // Claiming happens inside the hook, so no hook means no claims. Say so rather than
-        // leaving a session that looks healthy and replaced nothing.
+        // The hook normally claims. claimFallbackTick does it about a minute from now if it never
+        // gets the chance, so this line explains the gap in the log.
         if (!g_off && !g_idsReady && !g_ovs.empty())
-            LOG_WARN(LogCategory::Core, "Game finished loading but nothing has streamed through the hook yet, so no override has been claimed");
+            LOG_WARN(LogCategory::Core, "Game finished loading but nothing has streamed through the hook yet, so no override has been claimed; they are claimed without it in about a minute");
         return true;
     });
 }
@@ -390,6 +464,7 @@ struct BeatState {
     long moved = 0;                         // slots whose name moved to another id
     size_t revalCursor = 0;                 // round robin over the name revalidation
     long heavyInMemory = 0;
+    double worstMs = 0;                     // slowest recheck since the last heartbeat that said so
 };
 
 // First time the game has this slot in memory: say whose file it read. A slot can be held all
@@ -430,6 +505,20 @@ static void noteFirstLoad(Ov& ov, uint32_t which, const StrEntry& e, BeatState& 
 static void reassertBeat(BeatState& bs)
 {
     CsLock lk(g_cs);
+    // The hook waits on this lock, so how long it is held is what a big pack costs the game.
+    struct Timer {
+        double& worst;
+        LARGE_INTEGER t0;
+        explicit Timer(double& w) : worst(w) { QueryPerformanceCounter(&t0); }
+        ~Timer()
+        {
+            LARGE_INTEGER t1, f;
+            QueryPerformanceCounter(&t1);
+            QueryPerformanceFrequency(&f);
+            const double ms = (t1.QuadPart - t0.QuadPart) * 1000.0 / f.QuadPart;
+            if (ms > worst) worst = ms;
+        }
+    } timer(bs.worstMs);
     bs.ours = bs.theirs = bs.loaded = 0;
     // The handle-match fast path below used to skip the name check entirely, so an index nobody
     // else writes was never validated again after the claim. A slot the store has since
@@ -519,6 +608,7 @@ static void beatLoop()
             startWatcherIfDue(watchWait);
             if (g_off) continue;
             if (g_idsReady && g_mgr && g_mgr->entries) reassertBeat(bs);
+            reportHalvesIfDue();
             {
                 CsLock lk(g_cs);
                 placementBeatSafe();   // apply/re-assert tattoo placement edits
@@ -541,8 +631,9 @@ static void beatLoop()
             LOG_INFO(LogCategory::Core, "Heartbeat (beat %d): %d held, %d contested, %ld reclaims (+%ld), %ld redirects (+%ld)",
                      beat, bs.ours, bs.theirs, g_reclaims, dReclaims, (long)g_redirects, dRedirects);
         } else if (beat % 4 == 0 || beat == 1) {
-            LOG_INFO(LogCategory::Core, "Heartbeat (beat %d): %d held, %d contested, %d in memory, %ld redirects, %ld other server files",
-                     beat, bs.ours, bs.theirs, bs.loaded, (long)g_redirects, g_collOther);
+            LOG_INFO(LogCategory::Core, "Heartbeat (beat %d): %d held, %d contested, %d in memory, %ld redirects, %ld other server files, recheck %.2f ms",
+                     beat, bs.ours, bs.theirs, bs.loaded, (long)g_redirects, g_collOther, bs.worstMs);
+            bs.worstMs = 0;
         }
     }
 }

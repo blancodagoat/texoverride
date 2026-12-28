@@ -1,0 +1,27 @@
+<h1>Check your log</h1>
+<p>Pick your <code>texoverride.log</code> and this page tells you what went wrong and how to fix it. The file stays on your computer. Nothing is uploaded.</p>
+<ol>
+<li>Play until the problem shows, then close FiveM.</li>
+<li>Open <code>FiveM.app\plugins</code>. To get there, paste <code>%LOCALAPPDATA%\FiveM\FiveM.app\plugins</code> into File Explorer's address bar.</li>
+<li>Drag <code>texoverride.log</code> onto the box below, or choose it.</li>
+</ol>
+<noscript><p>This page needs JavaScript. You can look lines up in <a href="reading-the-log.html">Reading the log</a> instead.</p></noscript>
+<div class="drop" id="drop" hidden>
+  <label for="log-file">Your log file</label>
+  <input id="log-file" type="file" accept=".log,.old,.txt">
+  <p>Crashed? The log of the session before is <code>texoverride.log.old</code>.</p>
+</div>
+<p id="log-status" role="status"></p>
+<section id="log-result" hidden>
+  <h2 id="log-verdict" tabindex="-1"></h2>
+  <dl class="facts" id="log-facts"></dl>
+  <div id="log-findings"></div>
+  <h2 id="look-up-a-file">Look up a file</h2>
+  <div class="filter">
+    <label for="log-search">Part of a file name, for example a car or a collection</label>
+    <input id="log-search" type="search" autocomplete="off" spellcheck="false">
+    <p id="log-count" role="status"></p>
+  </div>
+  <pre class="plain" id="log-lines" tabindex="0" hidden><code></code></pre>
+</section>
+<script src="check-log.js"></script>

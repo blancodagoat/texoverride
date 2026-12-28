@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Check your log first
+    url: https://blancodagoat.github.io/texoverride/docs/check-log.html
+    about: Give it your texoverride.log and it says what is wrong and how to fix it. Nothing is uploaded.
   - name: My antivirus called it a trojan
     url: https://github.com/blancodagoat/texoverride/blob/main/docs/antivirus.md
     about: Why scanners flag it, how to check the file is genuine, and what to keep switched on.

@@ -10,7 +10,7 @@ does it on your computer.
 
 **Start here:** [Install](#install) &middot; [What you can replace](#what-you-can-replace) &middot; [Settings](#settings) &middot; [Expect bugs](#expect-bugs)
 
-**Something is wrong:** [It will not load](#it-says-couldnt-load-texoverrideasi) &middot; [Game build not supported](#it-says-does-not-claim-to-support-game-build) &middot; [Textures gone or stuck blurry](#textures-gone-everything-stuck-on-low-detail) &middot; [Your antivirus flagged it](#why-your-antivirus-may-call-it-a-trojan) &middot; [Reading the log](#reading-the-log)
+**Something is wrong:** [It will not load](#it-says-couldnt-load-texoverrideasi) &middot; [Game build not supported](#it-says-does-not-claim-to-support-game-build) &middot; [Textures gone or stuck blurry](#textures-gone-everything-stuck-on-low-detail) &middot; [Your antivirus flagged it](#why-your-antivirus-may-call-it-a-trojan) &middot; [Reading the log](#reading-the-log) &middot; [Check your log for you](https://blancodagoat.github.io/texoverride/docs/check-log.html)
 
 **While you play:** [Changing files as the game runs](#changing-files-while-the-game-runs) &middot; [Keeping FiveM's text out of screenshots](#keeping-fivems-corner-text-out-of-screenshots) &middot; [Update check](#update-check) &middot; [Turning it off](#turning-it-off)
 
@@ -23,7 +23,10 @@ does it on your computer.
 This is a working proof of concept. It has worked in real play sessions, and it will still break
 in ways nobody has hit yet. When it breaks, the log file is built to tell us why.
 
-If something goes wrong, post in the [Discord](https://discord.gg/NHke2BwRA6) with two things:
+If something goes wrong, give your log to the [log checker](https://blancodagoat.github.io/texoverride/docs/check-log.html) first.
+It names the problem and the fix, and the file stays on your computer.
+
+Still stuck? Post in the [Discord](https://discord.gg/NHke2BwRA6) with two things:
 what you expected to happen, and the contents of `plugins/texoverride.log`. That is usually
 enough to fix it.
 
@@ -42,8 +45,8 @@ your computer.
 4. Start FiveM.
 
 Upgrading later? Download `texoverride.asi` on its own instead and replace just that one file. The
-zip would not delete anything you put in `tex_overrides`, but there is no reason to unpack 194
-folders a second time.
+zip would not delete anything you put in `tex_overrides`, but there is no reason to unpack all
+those folders a second time.
 
 The plugin only works on servers that allow plugins. Some servers block them with a setting called
 "pure mode". On those servers the plugin does nothing at all.
@@ -309,6 +312,10 @@ Everything the plugin does is written to `plugins/texoverride.log`. It starts fr
 launch, and the previous session is kept beside it as `texoverride.log.old`, so a log survives a
 crash. It never contains your Windows user name and is safe to paste publicly.
 
+The [log checker](https://blancodagoat.github.io/texoverride/docs/check-log.html) reads it for you. Give it
+the file and it lists what went wrong, which files are affected and how to fix it. It runs in your
+browser and uploads nothing.
+
 **[What every line in it means](docs/reading-the-log.md)**
 
 ## Why your antivirus may call it a trojan
@@ -376,8 +383,8 @@ change.
 - A reclaim changes what loads next, not what is already on screen. If an item was visible at the
   moment its slot was taken back (a server re-streamed it mid-session), take it off and put it
   back on once.
-- Placement `.xml` files need at least 3 presets, and most of them must be unedited, or the safety
-  check cannot verify the file and skips it.
+- At least one placement `.xml` needs 3 presets or more, most of them unedited, or the safety check
+  cannot verify it. Once one file has passed, shorter or fully edited ones work too.
 - Client-side only. Other players and the server see no difference.
 - Animal mods that need a different skeleton cannot work. Only `.ytd`, `.ydd`, `.yft` and `.ymt`
   can be handed to the game this way, and the skeleton is in none of them.
@@ -416,7 +423,9 @@ texoverride.rc          FX_ASI_BUILD stamp
 minhook/                vendored MinHook, thread freezing removed
 COLLECTIONS.md          every valid collection folder name, characters and animals
 tools/make-zip.ps1      packs the release zip, folder list read from COLLECTIONS.md
+tools/test_check_log.js tests the log checker, and that it still knows the lines the plugin writes
 tools/run_tests.bat     builds and runs every test in tools/, used as the gate in CI
+tools/watch_fivem.py    daily check for FiveM and GTA updates that would stop the plugin loading
 tools/build_site.py     builds the website from site/ and the documents in this repository
 site/                   the website's front page, styles and fonts
 docs/replacing-files.md       the guides index: one row per thing you can replace

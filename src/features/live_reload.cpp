@@ -3,6 +3,7 @@
 #include "features/crash_saver.h"
 #include "features/placement.h"
 #include "features/scanner.h"
+#include "core/core.h"
 #include "core/state.h"
 #include "core/cfx.h"
 #include "core/logger.h"
@@ -173,7 +174,7 @@ static void framePumpTick()
         // where the game runs them; 0.8.14 called it from the beat thread every second instead.
         static ULONGLONG poolNext = 0;
         ULONGLONG poolNow = GetTickCount64();
-        if (poolNow >= poolNext) { poolNext = poolNow + 1000; poolBeat(); }
+        if (poolNow >= poolNext) { poolNext = poolNow + 1000; poolBeat(); claimFallbackTick(); }
     }
     catch (...) {
         static bool said = false;

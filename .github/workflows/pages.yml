@@ -9,6 +9,7 @@ on:
     paths:
       - "site/**"
       - "tools/build_site.py"
+      - "tools/test_check_log.js"
       - "tools/tex_overrides_README.txt"
       - "README.md"
       - "COLLECTIONS.md"
@@ -42,6 +43,7 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install --quiet markdown-it-py==4.0.0 pyyaml==6.0.3
           .venv/bin/python tools/build_site.py _site
+          node tools/test_check_log.js _site
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

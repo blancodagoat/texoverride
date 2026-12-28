@@ -1,0 +1,60 @@
+# Looks once a day for a FiveM or GTA update that would stop the plugin loading, so support can be
+# out before servers switch. Opens one issue, keeps it current, and closes it once the check passes.
+# GitHub emails the owner about it, and BlancoBot posts it in a staff channel through the same job
+# queue build.yml announces releases with. The issue is the record; a failed post is only a warning.
+# GitHub turns scheduled workflows off after 60 days without a commit and emails before it does.
+name: watch
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: watch
+
+jobs:
+  watch:
+    if: github.repository == 'blancodagoat/texoverride'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check FiveM
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANNOUNCE_TOKEN: ${{ secrets.ANNOUNCE_TOKEN }}
+          TITLE: "FiveM update: the plugin needs a look"
+        run: |
+          code=0
+          python3 tools/watch_fivem.py report.md || code=$?
+          # 2 means the check could not run. Fail, so a broken watcher is noticed too.
+          if [ "$code" -gt 1 ]; then exit "$code"; fi
+          open=$(gh issue list --state open --limit 100 --json number,title,author \
+            | jq -r --arg t "$TITLE" 'map(select(.title == $t and .author.is_bot))[0].number // empty')
+          if [ "$code" = 0 ]; then
+            if [ -n "$open" ]; then gh issue close "$open" --comment "The daily check passes again."; fi
+            exit 0
+          fi
+          if [ -n "$open" ]; then
+            if [ "$(gh issue view "$open" --json body --jq .body | tr -d '\r')" = "$(cat report.md)" ]; then
+              echo "issue $open already says this"
+              exit 0
+            fi
+            gh issue edit "$open" --body-file report.md
+            gh issue comment "$open" --body "Something else changed. The list above is up to date."
+            url=$(gh issue view "$open" --json url --jq .url)
+          else
+            url=$(gh issue create --title "$TITLE" --body-file report.md --assignee "$GITHUB_REPOSITORY_OWNER")
+          fi
+          if [ -n "$ANNOUNCE_TOKEN" ]; then
+            jq -n --rawfile r report.md --arg u "$url" '{type: "texoverride_watch", payload: {report: $r[0:4000], url: $u}}' \
+              | curl -fsS -X POST https://blancodagoat.dev/api/enqueue-discord-job -H "Authorization: Bearer $ANNOUNCE_TOKEN" \
+                  -H 'Content-Type: application/json' --data @- \
+              || echo "::warning::Discord post failed; the issue is still there: $url"
+          fi

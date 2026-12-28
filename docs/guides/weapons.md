@@ -36,5 +36,7 @@ plugin took the slot for your file.
 - **A `SKIP` line saying files go straight into tex_overrides.** You put them in a folder. Move
   them up one level and restart.
 - **The gun looks the same.** Compare the name with the one in the log, letter by letter.
+- **The old gun comes back up close.** The `_hi.ydr` file is missing. The log says
+  `HALF INSTALLED` for it.
 - **You changed a file while playing.** Restart FiveM.
 - **Gun sounds** cannot be changed here. See [What it can't do](cant-do.md).

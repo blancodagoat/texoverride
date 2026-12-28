@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.30 (2026-12-28)
+
+- The log now tells you when a mod is only half installed. A clothing model with no texture, or a
+  car or weapon missing its close-up (`_hi`) model, gets a `HALF INSTALLED` line naming the file to
+  look for. Before, the log said everything loaded while the item looked wrong in game. The check
+  runs a minute or more after you join, once the server's own files are in.
+- Your files should now also load on a server that streams nothing of its own. The plugin used to
+  wait for the server to send a file before claiming yours, and on an empty server that could never
+  happen.
+- The "texture pool is full" warning no longer tells you to shrink your files when you have no big
+  ones. It says how much of the memory is yours and what else you can do.
+- New page on the website: give it your `texoverride.log` and it says what is wrong and how to fix
+  it. The log stays on your computer.
+- The heartbeat line now says how long the once a second check of your files takes, so a slow one on
+  a very large pack shows up in the log.
+- The readme in the zip now covers cars, weapons and props, and no longer says skin textures work.
+- The vehicle guide now covers replacing cars a server added, and how to find their names.
+
 ## 0.8.29 (2026-10-20)
 
 - Fixes Windows accounts whose name uses letters outside Windows' "language for non-Unicode

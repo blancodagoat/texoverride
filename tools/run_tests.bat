@@ -1,6 +1,6 @@
 @echo off
 REM Builds and runs every test in this folder. Exits nonzero if any of them fails, so CI
-REM can use it as a gate. Run it after touching the gate, the settings file, the sweep that
+REM can use it as a gate. Run it after touching the gate, the half-installed check, the settings file, the sweep that
 REM revalidates slot names, ctlPath, the parsers (update, RSC, placement xml), the path layer, or
 REM the vendored minhook.
 cd /d "%~dp0.."
@@ -16,12 +16,13 @@ call "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 set "OUT=%TEMP%\texoverride-tests"
 if not exist "%OUT%" mkdir "%OUT%"
 REM One source list for all of them: a test links what it needs and ignores the rest.
-set "SRC=src\core\utils.cpp src\core\state.cpp src\core\logger.cpp src\core\settings.cpp src\core\pattern.cpp src\streaming\gate.cpp src\streaming\rsc.cpp src\features\placement.cpp src\features\update.cpp"
+set "SRC=src\core\utils.cpp src\core\state.cpp src\core\logger.cpp src\core\settings.cpp src\core\pattern.cpp src\streaming\gate.cpp src\streaming\halves.cpp src\streaming\rsc.cpp src\features\placement.cpp src\features\update.cpp"
 set "FAILED="
 
 call :one test_gate_keys || set "FAILED=%FAILED% test_gate_keys"
 call :one test_slotkey   || set "FAILED=%FAILED% test_slotkey"
 call :one test_settings  || set "FAILED=%FAILED% test_settings"
+call :one test_halves    || set "FAILED=%FAILED% test_halves"
 call :one test_reval     || set "FAILED=%FAILED% test_reval"
 call :one test_ctlpath   || set "FAILED=%FAILED% test_ctlpath"
 call :one test_parsers   || set "FAILED=%FAILED% test_parsers"

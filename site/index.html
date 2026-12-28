@@ -179,6 +179,10 @@ _settings.txt</code></pre>
         <dd>If a file crashes the game while loading, the next launch refuses it and the log names it, so one file cannot crash you again and again.</dd>
       </div>
       <div class="feature">
+        <dt>Spots half installed mods</dt>
+        <dd>A top with no texture, or a car missing its close-up model, gets a line in the log naming the file you still need.</dd>
+      </div>
+      <div class="feature">
         <dt>Lets you choose which pack wins</dt>
         <dd>End a folder name with <code>_override</code> and it beats the same file anywhere else. Start one with <code>disabled</code> and it is skipped.</dd>
       </div>
@@ -223,13 +227,14 @@ _settings.txt</code></pre>
       <p class="path">plugins/texoverride.log</p>
       <h2>Expect bugs.</h2>
       <p class="sub">This is a working proof of concept. It will still break in ways nobody has hit yet. The log is built to say why, and it never contains your Windows user name, so it is safe to paste.</p>
-      <a class="btn btn-lg btn-primary" href="https://github.com/blancodagoat/texoverride/issues/new/choose">Report a bug</a>
+      <a class="btn btn-lg btn-primary" href="docs/check-log.html">Check your log</a>
+      <p class="after"><a href="https://github.com/blancodagoat/texoverride/issues/new/choose">Report a bug</a></p>
     </div>
     <ul class="help">
       <li><a href="docs/index.html#it-says-couldnt-load-texoverrideasi">It says "Couldn't load texoverride.asi"</a><span>Windows or an antivirus blocked the file. Five checks, in order.</span></li>
       <li><a href="docs/index.html#install">It stopped working after I joined another server</a><span>FiveM may have stayed in pure mode. Set <code>PureLevel=0</code> in <code>CitizenFX.ini</code>.</span></li>
       <li><a href="docs/index.html#textures-gone-everything-stuck-on-low-detail">Textures gone, everything stuck on low detail</a><span>The game ran out of texture memory.</span></li>
-      <li><a href="docs/reading-the-log.html">My file is not showing up</a><span>What every line in the log means.</span></li>
+      <li><a href="docs/check-log.html">My file is not showing up</a><span>Drop your log on this page and it tells you why.</span></li>
       <li><a href="docs/how-it-works.html">How it works</a><span>The streaming layer, and why FiveM allows this.</span></li>
     </ul>
   </div>

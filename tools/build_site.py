@@ -19,6 +19,7 @@ SITE_URL = "https://blancodagoat.github.io/texoverride"
 GROUPS = [
     ("Using it", [
         ("md", "README.md", "index.html", "Guide"),
+        ("app", "site/docs/check-log.html", "check-log.html", "Check your log"),
         ("md", "COLLECTIONS.md", "collections.html", "Collection names"),
         ("md", "docs/reading-the-log.md", "reading-the-log.html", "Reading the log"),
         ("md", "docs/textures-and-budget.md", "textures-and-budget.html", "Textures and memory"),
@@ -297,6 +298,8 @@ def main():
         elif kind == "tsv":
             title, body, headings = render_tsv(source)
             shutil.copy(ROOT / source, docs / Path(source).name)
+        elif kind == "app":    # a hand written page body; its script sits next to it in site/docs
+            title, body, headings = label, (ROOT / source).read_text(encoding="utf-8"), []
         elif kind == "forms":
             title, body, headings = render_forms(source)
         else:

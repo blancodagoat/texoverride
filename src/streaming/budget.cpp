@@ -191,6 +191,9 @@ static bool     g_poolTried = false;
 static bool     g_poolSaid = false;      // the one-time "here is your pool" line
 static bool     g_poolWarned = false;    // the one-time "pool is nearly full" line
 static long     g_poolTicks = 0;
+// Set by costReport on the beat thread, read by poolBeat on the game thread. Log wording only.
+static volatile LONG64 g_packPhys = 0;
+static volatile LONG g_packHeavy = 0;
 
 // SEH because GetInstance is a jump through a pointer rage-graphics-five fills in at runtime:
 // before the graphics device exists it is still null, and a beat can land there.
@@ -235,9 +238,18 @@ void poolBeat()
 
     if (!g_poolWarned && used * 10 >= ceiling * 9) {
         g_poolWarned = true;
-        LOG_WARN(LogCategory::Audit, "Texture pool is %.0f%% full (%.1f of %.1f GB). This is what texture loss looks like: "
-                                     "shrink the HEAVY files above, or raise texture_budget in _settings.txt",
-                 pct, used / 1073741824.0, ceiling / 1073741824.0);
+        // Only blame the player's files when there is something above to shrink. On a server with
+        // a lot of its own content the pool fills up with tex_overrides empty.
+        const double pack = g_packPhys / 1073741824.0;
+        if (g_packHeavy)
+            LOG_WARN(LogCategory::Audit, "Texture pool is %.0f%% full (%.1f of %.1f GB). Textures can go blurry or missing from here: "
+                                         "shrink the HEAVY files above, or raise texture_budget in _settings.txt",
+                     pct, used / 1073741824.0, ceiling / 1073741824.0);
+        else
+            LOG_WARN(LogCategory::Audit, "Texture pool is %.0f%% full (%.1f of %.1f GB). Textures can go blurry or missing from here. "
+                                         "Your files are at most %.1f GB of that; the rest is the game and this server. "
+                                         "Lower Texture Quality in the game's graphics settings, or raise texture_budget in _settings.txt if your card has room",
+                     pct, used / 1073741824.0, ceiling / 1073741824.0, pack);
     }
 }
 
@@ -245,6 +257,8 @@ void poolBeat()
 // with what the game is handing textures right now. Called from scanOverrides.
 void costReport(uint64_t costVirt, uint64_t costPhys, std::vector<std::pair<uint64_t, std::string>>& big)
 {
+    InterlockedExchange64(&g_packPhys, (LONG64)costPhys);
+    InterlockedExchange(&g_packHeavy, (LONG)big.size());
     if (costVirt + costPhys) {
         LOG_INFO(LogCategory::Audit, "Pack cost when fully loaded: %.1f MB texture memory + %.1f MB virtual memory",
                  costPhys / 1048576.0, costVirt / 1048576.0);

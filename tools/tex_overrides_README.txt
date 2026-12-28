@@ -30,7 +30,8 @@ Now grab the files out of the mod. They look like this:
 
 Drop both into the folder. Done.
 
-Some mods only give you one of the two. That is fine, drop in what you have.
+Some mods only give you one of the two. That is fine, drop in what you have. If a new shape has
+no picture anywhere, the log says HALF INSTALLED and names the file you still need.
 
 IF THE MOD CAME FROM A GAME UPDATE
 Its readme will name a longer folder, something like mp_m_freemode_01_mp_m_gunrunning_01.
@@ -51,7 +52,7 @@ Hats and glasses from those packs go in the matching name with _p_ in the middle
 mp_m_freemode_01_p_mp_m_gtawclothes1.
 
 Other servers use other names. Start the game once and open texoverride.log. The lines that
-begin with collection: name every clothing pack that server is running, and the folder to use
+begin with Server collection: name every clothing pack that server is running, and the folder to use
 for each one is written on the same line.
 
 The server dogs and cats have folders too: canine, caninepd, caninesd, caninefd, caninesp,
@@ -59,18 +60,22 @@ blackcat, browncat.
 
 
 ===============================================================================
-TATTOOS, SKIN, FACE PAINT, BEARDS
+TATTOOS
 ===============================================================================
 
 These do not go in a folder at all. Drop them right here, next to this readme:
 
-   mp_gr_tat_027_m.ytd       a tattoo
-   mp_fm_skin_m_up_whi.ytd   a skin texture
+   mp_gr_tat_027_m.ytd
 
 They are always one single .ytd file. There is no .ydd for a tattoo.
 
 If you do not know which file name to use, the project page has a list. Open the docs folder
 and open overlay_index.tsv. Search it for the tattoo. The column called txd is the name.
+
+BODY SKIN, BEARDS, EYEBROWS, LIPS AND EYE COLOUR DO NOT WORK HERE
+The game builds the body from those files before the plugin can reach them. Their names start
+with mp_fm_skin_, mp_fm_faov_, ng_hip_faov_ or mp_eye_colour. Use a FiveM mods folder package for
+them instead.
 
 MOVING A TATTOO INSTEAD OF REPLACING IT
 Where a tattoo sits on the body, and how big it is, is not in the picture. It is a set of
@@ -78,6 +83,21 @@ numbers in a game file. This plugin can change those numbers, but you have to di
 of the game with OpenIV and edit it by hand. The README on the project page walks through it.
 Edit only the tattoo you care about and leave the rest of the file alone, or the plugin will
 refuse the file.
+
+
+===============================================================================
+CARS, WEAPONS AND PROPS
+===============================================================================
+
+These go right here too, next to this readme, no folder:
+
+   sultan.yft         a car
+   sultan_hi.yft      the same car up close
+   sultan.ytd         its paint and parts
+   w_pi_pistol.ydr    a gun
+
+The name decides which one you replace. For a car or gun your server added, search
+texoverride.log for Server file: to find its exact name, and name your files the same.
 
 
 ===============================================================================
@@ -134,7 +154,12 @@ delete the ones you do not use, either is fine.
 IF SOMETHING DOES NOT SHOW UP
 ===============================================================================
 
-Open texoverride.log, one folder up from here, in Notepad.
+The quick way: give texoverride.log, one folder up from here, to the log checker. It says what is
+wrong and how to fix it, and nothing is uploaded.
+
+   https://blancodagoat.github.io/texoverride/docs/check-log.html
+
+Or open texoverride.log yourself in Notepad.
 
 Every file you put in is in there, either accepted, or refused with the reason written out in
 plain words. If a file is not mentioned at all, the plugin never saw it, which means it is in

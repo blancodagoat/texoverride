@@ -91,6 +91,8 @@ Open `plugins\texoverride.log` and search for your file name. You want one of th
   Check the `Server collection:` lines, as above.
 - **A `SKIP` line with your file on it.** The reason is written on the same line. Usually the file
   is not named like a body part, or it is in the wrong kind of folder.
+- **A `HALF INSTALLED` line with your file on it.** The model has no texture. Copy the mod's `.ytd`
+  files in next to the `.ydd`.
 - **You changed a file while playing.** Restart FiveM. Once the game has drawn an item it keeps
   it until the next start.
 - **`LOADED: ... from the GAME file`.** The game read its own copy before the plugin got there.
