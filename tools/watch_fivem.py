@@ -11,11 +11,12 @@ What the plugin needs is read out of its own source, so this list cannot go stal
 It cannot prove a new build works. That still takes one session in game.
 Exit code: 0 all fine, 1 something changed, 2 the check itself could not run. Standard library only.
 """
-import hashlib, lzma, re, struct, sys, time, urllib.request
+import hashlib, lzma, os, re, struct, sys, time, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW = "https://raw.githubusercontent.com/citizenfx/fivem/master/code/"
+API = "https://api.github.com/repos/citizenfx/fivem/contents/code/"
+WAITS = (10, 30, 60, 120)    # a busy server is not news; only fail once it has been down for minutes
 CDN = "https://cfx-content.akamaized.net/updates"
 CHANNELS = ("production", "beta", "canary")
 STREAMING = "components/gta-streaming-five/src/"
@@ -23,15 +24,26 @@ PATTERN_FILES = [STREAMING + f for f in ("Streaming.cpp", "LoadStreamingFile.cpp
                                          "PatchExtendedBudgeting.cpp")]
 
 
-def get(url, headers=False):
-    for attempt in range(3):
+def get(url, headers=False, send=()):
+    for wait in WAITS + (None,):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", **dict(send)}), timeout=60) as r:
                 return r.headers if headers else r.read()
-        except OSError:
-            if attempt == 2:
-                raise
-            time.sleep(5 * (attempt + 1))
+        except OSError as e:
+            code = getattr(e, "code", 500)
+            if wait is None or (code < 500 and code not in (403, 408, 429)):
+                raise RuntimeError(f"{url}: {e}") from e
+            print(f"{url}: {e}, trying again in {wait}s")
+            time.sleep(wait)
+
+
+def fivem_source(path):
+    """A file from FiveM's repository. Through the API, because raw.githubusercontent.com turns away
+    GitHub's own runners when it is busy, and the API gives a run with a token its own allowance."""
+    send = {"Accept": "application/vnd.github.raw+json"}
+    if os.environ.get("GH_TOKEN"):
+        send["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
+    return get(API + path, send=send).decode("utf-8", "replace")
 
 
 def blob(sha):
@@ -109,7 +121,7 @@ def check():
         raise RuntimeError("could not read the plugin's own needs out of src/; fix this script")
 
     stamped = {int(b) for b in re.findall(r"^FX_ASI_BUILD (\d+)", (ROOT / "texoverride.rc").read_text(encoding="utf-8"), re.M)}
-    builds = game_builds(get(RAW + "client/shared/CrossBuildRuntime.h").decode("utf-8", "replace"))
+    builds = game_builds(fivem_source("client/shared/CrossBuildRuntime.h"))
     if not builds:
         raise RuntimeError("FiveM's list of game builds came back empty; look at CrossBuildRuntime.h")
     print("game builds:", builds)
@@ -118,7 +130,7 @@ def check():
             found.append(f"**New game build {build}** ({name}). FiveM will refuse the plugin there. Add "
                          f"`FX_ASI_BUILD {build}` to `texoverride.rc`, test it in game once, and release before servers switch.")
 
-    theirs = " ".join(re.sub(r"\s+", " ", get(RAW + f).decode("utf-8", "replace")) for f in PATTERN_FILES).upper()
+    theirs = " ".join(re.sub(r"\s+", " ", fivem_source(f)) for f in PATTERN_FILES).upper()
     for name, pat in pats.items():
         if pat not in theirs:
             found.append(f"**Pattern changed:** `{name}` (`{pat}`) is no longer in FiveM's source, so the game code it finds has probably moved.")
@@ -147,7 +159,7 @@ def check():
 def blob_or_plain(sha):
     try:
         return blob(sha)
-    except (OSError, lzma.LZMAError):
+    except (RuntimeError, lzma.LZMAError):
         sha = sha.lower()
         return get(f"{CDN}/{sha[:2]}/{sha[2:4]}/{sha}")
 
