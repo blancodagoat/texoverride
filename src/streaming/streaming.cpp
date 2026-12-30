@@ -1,4 +1,5 @@
 #include "streaming/streaming.h"
+#include "streaming/gate.h"
 #include "core/state.h"
 #include "core/logger.h"
 #include "core/utils.h"
@@ -7,6 +8,7 @@
 #include <windows.h>
 #include <cstring>
 #include <string>
+#include <map>
 #include <set>
 #include <mutex>
 #include <unordered_map>
@@ -39,7 +41,7 @@ static GetRawEntries_t       g_getRawEntriesFn = nullptr;
 // without it, and two unlocked inserts into one std container corrupt the heap. Held only around
 // the container itself: nothing is called and nothing is logged under it.
 static std::mutex g_saidLock;
-static std::unordered_map<std::string, int> s_slotWhyByExt;
+static std::map<std::string, std::set<int>> s_slotWhyByExt;
 
 static bool firstSaid(std::set<std::string>& said, const std::string& key)
 {
@@ -162,6 +164,7 @@ void slotMemoryCost(uint32_t id, uint64_t* virt, uint64_t* phys)
 
 // Contains no C++ objects so the virtual lookup can be isolated behind SEH. XBRVirtual inserts
 // six methods at build 2802, making FindSlot vtable entry 8 there and entry 2 on older builds.
+static const uint32_t kLookupFault = 0xFFFFFFFE;
 static uint32_t findModuleSlotSafe(void* module, const char* stem, int build)
 {
     __try {
@@ -177,7 +180,7 @@ static uint32_t findModuleSlotSafe(void* module, const char* stem, int build)
         if (base > 0xFFFFFFFFu - local) return 0xFFFFFFFF;
         return base + local;
     }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return 0xFFFFFFFF; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return kLookupFault; }
 }
 
 static const char* slotWhyText(int w)
@@ -188,6 +191,7 @@ static const char* slotWhyText(int w)
     case SLOT_BAD_NAME:   return "the key has no usable extension";
     case SLOT_NO_MANAGER: return "the streaming manager came back null";
     case SLOT_NO_MODULE:  return "the game has no streaming module for this file type";
+    case SLOT_FAULT:      return "the game's own lookup failed, asking again later";
     default:              return "the module does not know that name";
     }
 }
@@ -210,30 +214,20 @@ uint32_t targetStreamingId(const char* slot, int* why)
     int w = SLOT_OK;
     uint32_t id = 0xFFFFFFFF;
     try {
-        const char* file = slot ? strrchr(slot, '/') : nullptr;
-        file = file ? file + 1 : slot;
-        const char* dot = file ? strrchr(file, '.') : nullptr;
-        if (!dot || dot == file || !dot[1]) w = SLOT_BAD_NAME;
-        else if (void* module = moduleFor(dot + 1, &w)) {
-            std::string stem(file, (size_t)(dot - file));
-            id = findModuleSlotSafe(module, stem.c_str(), runningGameBuild());
-            // Slotted keys (folder/file) are also tried as "folder/stem" and "folder\stem": audio
-            // banks are addressed as pack/bank and nobody knows which spelling the module keys on.
-            // The log says which one hit, once per extension, so the answer lands in a user log.
-            if (id == 0xFFFFFFFF && file != slot) {
-                std::string folder(slot, (size_t)(file - slot - 1));
-                for (const char* sep : { "/", "\\" }) {
-                    std::string alt = folder + sep + stem;
-                    id = findModuleSlotSafe(module, alt.c_str(), runningGameBuild());
-                    if (id != 0xFFFFFFFF) {
-                        static std::set<std::string> said;
-                        if (firstSaid(said, dot + 1))
-                            LOG_INFO(LogCategory::Claim, "Slot lookup for .%s: the module keys on \"%s\" (folder%sname), not the bare name", dot + 1, alt.c_str(), sep);
-                        break;
-                    }
-                }
+        const std::vector<std::string> names = lookupNames(slot ? slot : "");
+        const std::string ext = slot ? extOf(slot) : std::string();
+        if (names.empty() || ext.empty()) w = SLOT_BAD_NAME;
+        else if (void* module = moduleFor(ext, &w)) {
+            for (const std::string& name : names) {
+                id = findModuleSlotSafe(module, name.c_str(), runningGameBuild());
+                if (id == kLookupFault) { w = SLOT_FAULT; id = 0xFFFFFFFF; break; }
+                if (id == 0xFFFFFFFF) continue;
+                static std::set<std::string> said;
+                if (names.size() > 1 && firstSaid(said, ext))
+                    LOG_INFO(LogCategory::Claim, "Slot lookup for .%s: the module keys on \"%s\" (folder and name)", ext.c_str(), name.c_str());
+                break;
             }
-            if (id == 0xFFFFFFFF) w = SLOT_NO_NAME;
+            if (id == 0xFFFFFFFF && w == SLOT_OK) w = SLOT_NO_NAME;
         }
     }
     catch (...) { w = SLOT_NO_MANAGER; id = 0xFFFFFFFF; }
@@ -247,9 +241,7 @@ static void noteSlotWhy(const char* slot, int why)
     if (ext.empty()) return;
     {
         std::lock_guard<std::mutex> lk(g_saidLock);
-        auto it = s_slotWhyByExt.find(ext);
-        if (it != s_slotWhyByExt.end() && it->second == why) return;
-        s_slotWhyByExt[ext] = why;
+        if (!s_slotWhyByExt[ext].insert(why).second) return;      // each answer once for each kind of file
     }
     LOG_INFO(LogCategory::Claim, "Slot lookup for .%s: %s", ext.c_str(), slotWhyText(why));
 }
@@ -282,6 +274,13 @@ bool validStreamingId(uint32_t id)
     // GetStreamingIndex-style APIs use zero for a miss; never write entry zero.
     return g_mgr && g_mgr->entries && id != 0 && id != 0xFFFFFFFF &&
            id < (uint32_t)g_mgr->numEntries;
+}
+
+uint32_t slotInUse(const Ov& ov)
+{
+    auto loaded = [](uint32_t id) { return validStreamingId(id) && (g_mgr->entries[id].flags & 3) == 1; };
+    if (!loaded(ov.id) && loaded(ov.altId)) return ov.altId;
+    return validStreamingId(ov.id) ? ov.id : ov.altId;
 }
 
 // Look up ONE exact key, no fallbacks. targetStreamingId cannot answer this question, because its

@@ -29,17 +29,17 @@
       link: "cant-do.html", linkText: "What it can't do" },
     { level: "bad", says: "OVERRIDE-FAILED: ", file: /OVERRIDE-FAILED: (\S+)/, title: "The game refused these files",
       text: "Restart FiveM once. If they are still listed, export them again." },
-    { level: "warn", says: "from the GAME file", file: /LOADED: (\S+) from the GAME file/, title: "The game was faster",
+    { level: "warn", says: "from the GAME file", file: /LOADED: (.+?) from the GAME file/, title: "The game was faster",
       text: "The game loaded its own copy before yours was ready. Restart FiveM and look again." },
-    { level: "warn", says: "HUGE  ", file: /HUGE\s+(\S+)/, title: "Very large files",
+    { level: "warn", says: "HUGE  ", file: /HUGE\s+(.+?) - /, title: "Very large files",
       text: "Over 32 MB each. If your game crashes, shrink these first.", link: "textures-and-budget.html", linkText: "How to shrink a texture" },
-    { level: "warn", says: "likely 4K or uncompressed", file: /HEAVY\s+[\d.]+ MB\s+(\S+\.\w+)/, title: "Heavy textures",
+    { level: "warn", says: "likely 4K or uncompressed", file: /HEAVY\s+[\d.]+ MB\s+(.+?\.\w+) \(/, title: "Heavy textures",
       text: "These use a lot of texture memory. Make them smaller if textures go blurry or vanish.", link: "textures-and-budget.html", linkText: "How to shrink a texture" },
     { level: "warn", says: "DUPLICATE ", file: /DUPLICATE (.+?) - /, title: "The same file twice",
       text: "Two folders hold the same file, so only one copy is used. To choose which, put _override at the end of that folder's name." },
-    { level: "warn", says: "restart FiveM to claim", file: /Live reload: (\S+) is already loaded/, title: "Needs a restart",
+    { level: "warn", says: "restart FiveM to claim", file: /Live reload: (.+?) is already loaded/, title: "Needs a restart",
       text: "You added these while playing and the server already uses the name. Restart FiveM." },
-    { level: "warn", says: "restart FiveM to use this copy", file: /Live reload: (\S+) is already loaded/, title: "Needs a restart",
+    { level: "warn", says: "restart FiveM to use this copy", file: /Live reload: (.+?) is already loaded/, title: "Needs a restart",
       text: "You added another copy of a file that was already in use. Restart FiveM." },
     { level: "warn", says: "has no readable presets", file: /Placement: (.+?) has no/, title: "Tattoo file could not be read",
       text: "The .xml has no tattoos in it that the plugin understands.", link: "tattoos.html", linkText: "Tattoo guide" },
@@ -53,6 +53,8 @@
       text: "Download texoverride.asi from the releases page and replace the old one by hand." },
     { level: "warn", says: "Failed to download update", title: "An update did not download",
       text: "Download texoverride.asi from the releases page and replace the old one by hand." },
+    { level: "warn", says: "another program may be the cause", title: "Your PC was too busy",
+      text: "The game stuttered while your whole processor was in use. Close other heavy programs while you play." },
     { level: "note", says: "DISABLED ", file: /DISABLED (.+?) - folder skipped/, title: "Switched off by you",
       text: "These folder names start with \"disabled\", so they are skipped." },
     { level: "note", says: "IGNORED ", file: /IGNORED (.+?) - /, title: "Files the plugin cannot use",
@@ -94,6 +96,11 @@
         // file names can hold anything, so only trust the text after the [LEVEL] [CATEGORY] tags
         return l.indexOf(rule.says) !== -1 && /^\[[\d:]+\] \[\w+\] \[\w+\]/.test(l) && (!rule.file || rule.file.test(l));
       });
+      // A file that was still being copied is read again when it is done, and then it does load.
+      if (rule.says === "NOT A GAME FILE " || rule.says === "UNREADABLE ") hits = hits.filter(function (l) {
+        var name = rule.file.exec(l)[1], after = lines.slice(lines.lastIndexOf(l) + 1);
+        return !after.some(function (n) { return n.indexOf("LIVE-ADD: " + name + " ") !== -1 || n.indexOf("LIVE-TAKEOVER: " + name + " ") !== -1; });
+      });
       if (!hits.length) return;
       var files = [];
       if (rule.file) hits.forEach(function (l) {
@@ -107,7 +114,7 @@
     var claimed = last(text, /Claimed (\d+) base-slot override\(s\)/);
     var held = last(text, /Heartbeat \(beat \d+\): (\d+) held, (\d+) contested/);
     var pool = last(text, /Texture pool(?: is (\d+)% full|: [\d.]+ GB of [\d.]+ GB in use \((\d+)%\))/);
-    var fromYou = (text.match(/LOADED: \S+ from your file/g) || []).length;
+    var fromYou = (text.match(/LOADED: .+? from your file/g) || []).length;
     var count = loaded ? Number(loaded[1]) : 0;
 
     if (/Update available: /.test(text) && !/ installed; takes effect on next/.test(text))
@@ -128,7 +135,7 @@
       out.findings.push({ level: "warn", title: "Texture memory was full", files: [],
         text: "It was at " + full + "%. Textures can go blurry or vanish. " + (mine
           ? "Shrink the heavy files listed here first."
-          : "None of your files are heavy, so it is the game and the server. Lower Texture Quality in the game's graphics settings."),
+          : "None of your files are heavy, so it is the game and the server. If your card has memory to spare, raise texture_budget in _settings.txt."),
         link: "textures-and-budget.html", linkText: "Textures and memory" });
     }
     out.findings.sort(function (a, b) { return ORDER[a.level] - ORDER[b.level]; });

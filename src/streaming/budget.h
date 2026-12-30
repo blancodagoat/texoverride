@@ -29,5 +29,9 @@ void locateBudgetTable();
 void readBudgetFile();
 void decideBudget();
 void budgetBeat();   // beat thread, every second: re-assert the raised budget
+bool poolNow(uint64_t* used, uint64_t* ceiling);   // game main thread: what poolBeat last read, false before that
+// Any thread: what the game holds on the card, what Windows gives it, and what did not fit. Zeroes if unknown.
+void cardMemory(const void* luid, uint64_t* used, uint64_t* given, uint64_t* spilled);   // of this process, all 0 when unknown
+void vramNow(uint64_t* used, uint64_t* given, uint64_t* spilled);
 void poolBeat();     // game main thread, once a second: how full the texture pool is
 void costReport(uint64_t costVirt, uint64_t costPhys, std::vector<std::pair<uint64_t, std::string>>& big);

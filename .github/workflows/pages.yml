@@ -16,6 +16,7 @@ on:
       - "CHANGELOG.md"
       - "LICENSE"
       - "docs/**"
+      - "src/**"
       - ".github/ISSUE_TEMPLATE/**"
       - ".github/workflows/**"
   workflow_dispatch:

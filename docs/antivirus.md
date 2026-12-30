@@ -81,9 +81,10 @@ Windows functions the plugin calls, and what an antivirus tends to read them as:
 
 Every row has a plain reason behind it. The first is the hook, which is the entire point of the
 plugin. The second is the update check, which fetches the release list over HTTPS, checks the
-SHA-256 of what it downloaded, and asks Windows to run the new file. The third is the screenshot
-key for `hide_overlay`, plus the test that FiveM is the window in front so that keys are ignored
-while you are in another program. The fourth is how FiveM's own exports get found, because a
+SHA-256 of what it downloaded, and asks Windows to run the new file. The third is the key that opens
+the x-ray panel (`xray`, F11 unless you change it) and the screenshot key for `hide_overlay`, plus
+the test that FiveM is the window in front so that keys are ignored while you are in another program.
+It asks about those keys only. The fourth is how FiveM's own exports get found, because a
 normal import on a FiveM DLL would turn a renamed export into a plugin that refuses to load at
 all.
 
@@ -94,7 +95,8 @@ combination.
 Two things that could be on that list are not:
 
 - The plugin never calls game natives, so it does not touch the script engine.
-- It does not enumerate or suspend threads. MinHook normally freezes every other thread while it
+- It does not enumerate or suspend threads. With `stutter_log` on it asks Windows how busy the game's
+  main and drawing threads are, and those two only. MinHook normally freezes every other thread while it
   writes the patch, through `CreateToolhelp32Snapshot`, `SuspendThread` and `SetThreadContext`,
   which is one of the loudest code injection signatures a scanner looks for. That code never ran
   under FiveM, which blocks the thread snapshot, and it was never needed: the patch happens before

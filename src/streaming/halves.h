@@ -18,6 +18,7 @@ struct Half {
 };
 
 // keys: every override's slot name, lowercase. gameHas: does the game (or the server) know this
-// name. It is only asked about names that are not in keys.
+// name: 1 yes, 0 no, -1 it could not be asked, which never leads to a warning. It is only asked
+// about names that are not in keys.
 std::vector<Half> findHalves(const std::vector<std::string>& keys,
-                             const std::function<bool(const std::string&)>& gameHas);
+                             const std::function<int(const std::string&)>& gameHas);

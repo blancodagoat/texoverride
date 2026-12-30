@@ -6,6 +6,7 @@
 #include "features/placement.h"
 #include "streaming/rsc.h"
 #include "streaming/gate.h"
+#include "core/pattern.h"
 #include "core/utils.h"
 #include <windows.h>
 #include <cassert>
@@ -162,14 +163,39 @@ static void unicodePaths()
     RemoveDirectoryW(widen(base).c_str());
 }
 
+static void namesAndBuild()
+{
+    assert(buildFromPath("C:\\Users\\dan_b1995\\x\\FiveM_b3889_GTAProcess.exe") == 3889);
+    assert(buildFromPath("C:\\dan_b1995\\GTA5.exe") == 0 && buildFromPath("GTA5_b3751.exe") == 3751 && buildFromPath("") == 0);
+
+    typedef std::vector<std::string> V;
+    assert((lookupNames("mp_m_freemode_01/jbib_000_u.ydd") == V{ "mp_m_freemode_01/jbib_000_u", "mp_m_freemode_01\\jbib_000_u" }));   // never the bare name
+    assert((lookupNames("prop_a.b.ydr") == V{ "prop_a.b" }));
+    assert(lookupNames("").empty() && lookupNames("noext").empty() && lookupNames(".ydr").empty() && lookupNames("a/.ydr").empty() && lookupNames("a.b/c").empty() && lookupNames("x.").empty());
+
+    // a good file somebody else holds is not a bad file
+    char tmp[MAX_PATH]; GetTempPathA(MAX_PATH, tmp);
+    const std::string p = std::string(tmp) + "texoverride_held.ydr";
+    const uint32_t head[4] = { 0x37435352, 165, 0, 0 };
+    FILE* f = openFile(p, "wb"); assert(f); fwrite(head, 4, 4, f); fclose(f);
+    assert(fileCost(p).readable && fileCost(p).rsc);
+    HANDLE h = CreateFileW(widen(p).c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr); assert(h != INVALID_HANDLE_VALUE);
+    assert(!fileCost(p).readable);
+    CloseHandle(h);
+    f = openFile(p, "wb"); fwrite("junk", 1, 4, f); fclose(f);
+    assert(fileCost(p).readable && !fileCost(p).rsc && cannotLoadPath(p, "x.ydr", true));
+    deleteFile(p);
+}
+
 int main()
 {
+    namesAndBuild();
     releases();
     rsc();
     hashes();
     classifiers();
     placementXml();
     unicodePaths();
-    puts("parsers: 6 groups passed");
+    puts("parsers: 7 groups passed");
     return 0;
 }

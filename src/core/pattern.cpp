@@ -31,10 +31,11 @@ uint8_t* ripTarget(uint8_t* p)
 
 // Every slot lookup asks for this, once per override per beat under g_cs, so it is worked out
 // once. The exe does not change name while it runs.
-static int readGameBuild()
+// Only the exe's own name counts: a folder above it can be called something_b1995.
+int buildFromPath(const std::string& path)
 {
-    std::string path = modulePath(nullptr);
-    for (const char* p = path.c_str(); (p = strstr(p, "_b")) != nullptr; p += 2) {
+    const size_t slash = path.find_last_of("\\/");
+    for (const char* p = path.c_str() + (slash == std::string::npos ? 0 : slash + 1); (p = strstr(p, "_b")) != nullptr; p += 2) {
         int build = atoi(p + 2);
         if (build >= 1000 && build <= 9999) return build;
     }
@@ -43,6 +44,6 @@ static int readGameBuild()
 
 int runningGameBuild()
 {
-    static const int build = readGameBuild();
+    static const int build = buildFromPath(modulePath(nullptr));
     return build;
 }

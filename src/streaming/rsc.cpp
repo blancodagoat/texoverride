@@ -27,9 +27,10 @@ uint64_t rscSizeFromFlags(uint32_t f)
     return (0x200ull << (f & 0xF)) * pages;
 }
 
-bool rscCost(const std::string& path, uint64_t* virt, uint64_t* phys)
+bool rscCost(const std::string& path, uint64_t* virt, uint64_t* phys, bool* opened)
 {
     FILE* fp = openFile(path, "rb");
+    if (opened) *opened = fp != nullptr;
     if (!fp) return false;
     uint32_t h[4] = {};
     size_t got = fread(h, sizeof(uint32_t), 4, fp);
@@ -40,11 +41,13 @@ bool rscCost(const std::string& path, uint64_t* virt, uint64_t* phys)
     return true;
 }
 
-static Cost readCost(const std::string& path)
+Cost fileCost(const std::string& path)
 {
     Cost c;
-    if (rscCost(path, &c.cv, &c.cp)) return c;
+    bool opened = false;
+    if (rscCost(path, &c.cv, &c.cp, &opened)) return c;
     c.rsc = false;
+    if (!opened) { c.readable = false; return c; }       // another program holds it: not the same as a bad file
     WIN32_FILE_ATTRIBUTE_DATA fad;
     if (!GetFileAttributesExW(widen(path).c_str(), GetFileExInfoStandard, &fad)) { c.readable = false; return c; }
     c.cp = (((uint64_t)fad.nFileSizeHigh) << 32) | fad.nFileSizeLow;   // on-disk stand-in
@@ -73,7 +76,7 @@ bool cannotLoad(const char* key, const Cost& c, bool quiet)
 
 bool cannotLoadPath(const std::string& path, const char* key, bool quiet)
 {
-    return cannotLoad(key, readCost(path), quiet);
+    return cannotLoad(key, fileCost(path), quiet);
 }
 
 // The header reads ARE the cost of a big pack: one file open each, every one of them a disk
@@ -88,7 +91,7 @@ static DWORD WINAPI costWorker(LPVOID p)
     for (;;) {
         LONG i = InterlockedIncrement(&j->next) - 1;
         if (i < 0 || (size_t)i >= j->v->size()) return 0;
-        (*j->v)[i].c = readCost((*j->v)[i].full);
+        (*j->v)[i].c = fileCost((*j->v)[i].full);
     }
 }
 

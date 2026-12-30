@@ -1,5 +1,9 @@
 #include "features/live_reload.h"
 #include "features/clean_shot.h"
+#include "features/folder_watch.h"
+#include "features/xray.h"
+#include "features/stutter.h"
+#include "features/xray_panel.h"
 #include "features/crash_saver.h"
 #include "features/placement.h"
 #include "features/scanner.h"
@@ -110,6 +114,8 @@ static void applyRegister(LiveOp& op)
         LOG_ERROR(LogCategory::Live, "Live reload: could not register %s (no handle came back), restart to pick it up", op.slot.c_str());
         return;
     }
+    // A slot that already had something in memory keeps showing that until the game lets go of it.
+    if (validStreamingId(ov.id) && (g_mgr->entries[ov.id].flags & 3) == 1) copyWasThereFirst(ov, ov.id);
     ov.slot = _strdup(op.slot.c_str());
     ov.file = _strdup(op.file.c_str());
     {
@@ -155,8 +161,19 @@ static void drainOps()   // runs on the game's main thread
 // Everything the plugin does on the game's main thread, from whichever of the two pumps is live.
 // Nothing may escape from here: it is called from inside FiveM's own frame event or the game's
 // message pump, and an exception unwinding into either ends the process.
+static double sinceMs(LARGE_INTEGER& from)   // and starts counting again
+{
+    static LARGE_INTEGER freq{};
+    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
+    LARGE_INTEGER now; QueryPerformanceCounter(&now);
+    const double ms = (now.QuadPart - from.QuadPart) * 1000.0 / freq.QuadPart;
+    from = now;
+    return ms;
+}
+
 static void framePumpTick()
 {
+    LARGE_INTEGER at; QueryPerformanceCounter(&at);
     try {
 #ifdef TEXOVERRIDE_DEV
         // Whether this is being called at all is the single least certain thing about the frame
@@ -169,12 +186,17 @@ static void framePumpTick()
 #endif
         if (g_opsPending) drainOps();
         shotKeyTick();
+        stutterOwnWork(sinceMs(at));
+        stutterTick();
+        sinceMs(at);
+        xrayTick();
         // Once a second, on the game's own thread. grcResourceCache::GetInstance is a jump straight
         // into GTA5.exe, and the plugin's standing rule for calls into game code is that they run
         // where the game runs them; 0.8.14 called it from the beat thread every second instead.
         static ULONGLONG poolNext = 0;
         ULONGLONG poolNow = GetTickCount64();
         if (poolNow >= poolNext) { poolNext = poolNow + 1000; poolBeat(); claimFallbackTick(); }
+        stutterOwnWork(sinceMs(at));
     }
     catch (...) {
         static bool said = false;
@@ -259,6 +281,12 @@ static void submitBatch(std::vector<LiveOp>& batch)
                 // handle to refresh until that registration succeeds. The pending registration
                 // already points at this path and will read the newest bytes.
                 if (same->kind == LiveOp::Register && op.kind == LiveOp::Restat) continue;
+                // Two packs with the same file, copied in together: the rule of the startup scan.
+                if (same->kind == LiveOp::Register && op.kind == LiveOp::Register && _stricmp(same->file.c_str(), op.file.c_str()) != 0) {
+                    const bool second = secondCopyWins(rel(same->file.c_str()), rel(op.file.c_str()), fileExists(same->file));
+                    LOG_WARN(LogCategory::Live, "DUPLICATE %s - using %s, not %s", op.slot.c_str(), rel((second ? op : *same).file.c_str()), rel((second ? *same : op).file.c_str()));
+                    if (!second) continue;
+                }
                 *same = std::move(op);
             }
             else if (g_opQ.size() < 2048) g_opQ.push_back(std::move(op));
@@ -294,18 +322,20 @@ static void rescanTree(bool quiet, std::vector<std::string>& xmls, std::vector<L
         std::string key = overrideKeyFor(it.name, it.childRel, announce);   // same rule as the startup scan
         if (key.empty()) return false;
 
-        uint32_t handle = 0; bool known = false;
+        uint32_t handle = 0; bool known = false, used = true;
+        const std::string file = fwd(full);
         {
             CsLock lk(g_cs);
-            for (auto& ov : g_ovs) if (key == ov.slot) { known = true; handle = ov.handle; break; }
+            for (auto& ov : g_ovs) if (key == ov.slot) { known = true; handle = ov.handle; used = _stricmp(ov.file, file.c_str()) == 0; break; }
         }
 
-        std::string file = fwd(full);
         if (!known) {
             if (!g_pumpReady) { LOG_INFO(LogCategory::Live, "Live reload: new file %s needs a game restart", key.c_str()); return false; }
             if (cannotLoadPath(file, key.c_str(), quiet)) return false;   // quiet skips the baseline re-log
             batch.push_back({ LiveOp::Register, key, file });
         }
+        else if (isChanged && !used)
+            LOG_INFO(LogCategory::Live, "Live reload: %s changed in a folder whose copy is not the one in use; nothing to do", key.c_str());
         else if (handle && isChanged) {
             if ((handle >> 16) != 0)   // not in the game's own raw streamer; cannot re-stat it
                 LOG_WARN(LogCategory::Live, "Live reload: %s changed, restart to apply (handle %08x not raw)", key.c_str(), handle);
@@ -332,9 +362,10 @@ static void rescanTree(bool quiet, std::vector<std::string>& xmls, std::vector<L
 static void watchLoop()
 {
     std::string dir = g_overrideDir; if (!dir.empty() && dir.back() == '\\') dir.pop_back();
-    HANDLE h = FindFirstChangeNotificationW(widen(dir).c_str(), TRUE,
-        FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE);
-    if (h == INVALID_HANDLE_VALUE) { LOG_ERROR(LogCategory::Live, "Live reload: cannot watch tex_overrides (err %lu); restart to apply changes", GetLastError()); return; }
+    FolderWatch watch;
+    if (!watch.open(dir)) { LOG_ERROR(LogCategory::Live, GetFileAttributesW(widen(dir).c_str()) == INVALID_FILE_ATTRIBUTES
+        ? "Live reload: there is no tex_overrides folder next to the plugin (err %lu); make one, put your files in and restart"
+        : "Live reload: cannot watch tex_overrides (err %lu); restart to apply changes", GetLastError()); return; }
 
     // The frame event was subscribed back in Setup(), on the loader thread. Only the fallback
     // is left to decide here, and it patches an import, so it stays where it always was.
@@ -348,10 +379,14 @@ static void watchLoop()
              : viaEvent     ? "full: edits and new files, on FiveM's own frame event"
                             : "full: edits and new files, via the message pump");
     for (;;) {
-        DWORD w = WaitForSingleObject(h, journalTick(g_opsPending != 0) ? 1000 : INFINITE);
-        if (w == WAIT_TIMEOUT) continue;
-        if (w != WAIT_OBJECT_0) break;
-        do { FindNextChangeNotification(h); } while (WaitForSingleObject(h, 500) == WAIT_OBJECT_0);   // debounce until quiet
+        const FolderWatch::Result r = watch.wait(journalTick(g_opsPending != 0) ? 1000 : INFINITE);
+        if (r == FolderWatch::Quiet) continue;
+        if (r == FolderWatch::Gone) {
+            watch.close();                        // an open handle can keep the folder from being made again
+            LOG_WARN(LogCategory::Live, "Live reload: tex_overrides is gone; waiting for it to come back");
+            do { Sleep(1000); journalTick(g_opsPending != 0); } while (!watch.open(dir));
+            LOG_INFO(LogCategory::Live, "Live reload: tex_overrides is back, watching it again");
+        }
         std::vector<std::string> xmls; std::vector<LiveOp> batch;
         rescanTree(false, xmls, batch);
         if (!batch.empty()) submitBatch(batch);
@@ -361,7 +396,6 @@ static void watchLoop()
             if (!fresh.empty()) mergePlacement(fresh);
         }
     }
-    FindCloseChangeNotification(h);
 }
 
 DWORD WINAPI WatchLoop(LPVOID)

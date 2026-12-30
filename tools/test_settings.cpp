@@ -198,7 +198,24 @@ int main()
     for (const char* gone : { "debug", "force_reload", "no_update_check" })
         assert(slurp("_settings.txt").find(gone) == std::string::npos);
 
+    // 15. the switches for the picture and the log: right without their lines, and a typo in one that
+    //     is on by default does not switch it off
+    wipe(); put("_settings.txt", "off = no\n"); readOnly();
+    assert(g_set.xray == "f11" && g_set.stutterLog);
+    wipe(); launch(); readOnly();
+    assert(g_set.xray == "f11" && g_set.stutterLog);
+    wipe(); put("_settings.txt", "xray = no\nstutter_log = No\n"); readOnly();
+    assert(vkFromName(g_set.xray) == 0 && !g_set.stutterLog);
+    wipe(); put("_settings.txt", "xray = banana\nstutter_log = maybe\n"); readOnly();
+    assert(vkFromName(g_set.xray) == -1 && g_set.stutterLog);
+
+    // 16. a mark from Notepad at the start, a very long note, and a last line without an end
+    wipe(); put("_settings.txt", "\xEF\xBB\xBFtexture_budget = 9\n"); readOnly(); assert(g_set.budget == "9");
+    wipe(); put("_settings.txt", ("# " + std::string(505, 'x') + "    off = yes\noff = no\n").c_str()); readOnly(); assert(!g_set.off);
+    wipe(); put("_settings.txt", "hide_overlay = always"); touch("_auto_update"); launch();
+    readOnly(); assert(g_set.hideOverlay == "always" && g_set.autoUpdate && !there("_auto_update"));
+
     wipe(); RemoveDirectoryA(dir.c_str());
-    puts("settings: 14 groups passed");
+    puts("settings: 16 groups passed");
     return 0;
 }

@@ -282,6 +282,8 @@ def check_links(out_dir):
 
 def main():
     out_dir = Path(sys.argv[1]).resolve()
+    if out_dir == ROOT or out_dir in ROOT.parents or (ROOT / "site") in (out_dir, *out_dir.parents):
+        sys.exit(f"{out_dir} holds the sources; give another folder, it is emptied first")
     if out_dir.exists():
         shutil.rmtree(out_dir)
     shutil.copytree(ROOT / "site", out_dir)

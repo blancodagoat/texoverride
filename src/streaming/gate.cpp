@@ -200,6 +200,12 @@ bool isOverridePath(const std::string& rel)   // lowercase, forward slashes, end
     return rel.find("_override/") != std::string::npos;
 }
 
+bool secondCopyWins(const std::string& firstRel, const std::string& secondRel, bool firstStillThere)
+{
+    if (!firstStillThere) return true;            // moved to another folder in the meantime
+    return isOverridePath(lower(fwd(secondRel))) && !isOverridePath(lower(fwd(firstRel)));
+}
+
 // One rule for both the startup scan and live reload, so a nested folder means the same thing
 // on both paths. Flat layouts produce exactly the keys they always did.
 std::string slotKeyFor(const std::string& rel, const char** why)
@@ -234,4 +240,14 @@ std::string slotKeyFor(const std::string& rel, const char** why)
     else
         *why = "not a file type the plugin loads";
     return "";
+}
+
+std::vector<std::string> lookupNames(const std::string& slot)
+{
+    const size_t slash = slot.rfind('/'), dot = slot.rfind('.');
+    if (dot == std::string::npos || dot + 1 == slot.size() || dot == (slash == std::string::npos ? 0 : slash + 1) || (slash != std::string::npos && dot < slash)) return {};
+    const std::string stem = slot.substr(slash == std::string::npos ? 0 : slash + 1, dot - (slash == std::string::npos ? 0 : slash + 1));
+    if (slash == std::string::npos) return { stem };
+    const std::string folder = slot.substr(0, slash);
+    return { folder + "/" + stem, folder + "\\" + stem };
 }

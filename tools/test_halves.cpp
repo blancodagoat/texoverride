@@ -39,6 +39,8 @@ int main()
     assert(run({ "prop_beer_bottle.ydr" }).empty());
     // 7. animations, root animal models and odd names are left alone
     assert(run({ "a@b.ycd", "a_c_pug.ydd", "mp_m_freemode_01/custom.ydd", "_hi.yft" }).empty());
-    puts("halves: 7 groups passed");
+    // 8. the game could not be asked: no warning at all
+    assert(findHalves({ "mp_f_freemode_01/uppr_013_r.ydd", "sultan.yft", "w_pi_pistol_hi.ydr" }, [](const std::string&) { return -1; }).empty());
+    puts("halves: 8 groups passed");
     return 0;
 }

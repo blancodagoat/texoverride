@@ -12,8 +12,8 @@ It hooks the game module (`GTA5.exe`) only, never FiveM's own DLLs. FiveM checks
 components against a manifest and stops with a fatal error if one has been changed, so patching
 FiveM's code is off the table. A hook in the game module is the same surface trainers and
 `PackfileLimitAdjuster.asi` use, and it survives full connected sessions. The plugin does subscribe
-to a few of FiveM's published events (once a frame, first load finished, and for `hide_overlay` the
-frame-end drawing event), but that adds an entry to a list and changes no FiveM code.
+to a few of FiveM's published events (first load finished, and the ones for the start, the middle and
+the end of a frame), but that adds an entry to a list and changes no FiveM code.
 
 Base freemode clothing lives inside `x64v.rpf` and never passes through that function, so waiting
 to intercept it would wait forever. Instead the plugin calls `registerRawStreamingFile` itself and
@@ -42,6 +42,10 @@ Tattoo placement works on data, not code. The game parses each `overlays.xml` in
 hardcodes struct offsets. Instead it fingerprints your file's preset name hashes and unedited
 values against memory, and writes only after at least 70% of the presets match exactly. Applied
 values are re-asserted once a second, like the handles.
+
+Two parts only look and change nothing in the game. The x-ray panel (`xray`) reads the plugin's own
+slots in that table and draws the result with FiveM's text renderer. `stutter_log` measures frame times
+at FiveM's frame events and writes slow frames into the log, with how busy the game and the PC were.
 
 The hook is installed without suspending any threads, and the timing is what makes that safe:
 FiveM loads `.asi` plugins in `LauncherInterface::PostLoadGame`, before the game's entry point has

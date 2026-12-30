@@ -52,11 +52,13 @@ static std::vector<Cand> walkOverrides()
             Cand& held = out[s->second];
             if (prio && !held.prio) {
                 LOG_INFO(LogCategory::Scan, "PREFERRED %s - %s takes the slot from %s", slot.c_str(), relStr.c_str(), rel(held.full.c_str()));
+                held.spare.insert(held.spare.begin(), held.full);
                 held.full = fwd(base + it.childRel);
                 held.prio = true;
             } else {
                 LOG_WARN(LogCategory::Scan, "DUPLICATE %s - %s provides the same file as one already listed; this copy is ignored%s",
                          slot.c_str(), relStr.c_str(), prio && held.prio ? " (another _override folder got there first)" : "");
+                held.spare.push_back(fwd(base + it.childRel));
             }
             return false;
         }
@@ -84,7 +86,17 @@ void scanOverrides()
     {
         CsLock lk(g_cs);   // live reload appends to both later; take it now so the rule has no exception
         for (auto& cd : cands) {
-            if (cannotLoad(cd.slot.c_str(), cd.c, false)) continue;
+            if (cannotLoad(cd.slot.c_str(), cd.c, false)) {
+                bool found = false;
+                for (const std::string& other : cd.spare) {
+                    const Cost c = fileCost(other);
+                    if (cannotLoad(cd.slot.c_str(), c, true)) continue;
+                    LOG_INFO(LogCategory::Scan, "INSTEAD %s - using the copy in %s", cd.slot.c_str(), rel(other.c_str()));
+                    cd.full = other; cd.c = c; found = true;
+                    break;
+                }
+                if (!found) continue;
+            }
             const char* slot = _strdup(cd.slot.c_str());
             const char* file = _strdup(cd.full.c_str());   // our absolute path
             g_ovs.push_back({ slot, file });

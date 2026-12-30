@@ -196,7 +196,7 @@ jobs:
             echo '```'
           } >> notes.md
           gh release create "$GITHUB_REF_NAME" texoverride.zip texoverride.asi --title "$GITHUB_REF_NAME" --notes-file notes.md \
-            || gh release upload "$GITHUB_REF_NAME" texoverride.zip texoverride.asi --clobber
+            || { gh release upload "$GITHUB_REF_NAME" texoverride.zip texoverride.asi --clobber && gh release edit "$GITHUB_REF_NAME" --notes-file notes.md; }
       # Tell BlancoBot a new version is out. blancodagoat.dev already has the whole pipeline:
       # POST a `tool_announce` job, the API pushes it onto Redis, and the gateway bot posts the
       # embed in the announce channel as itself rather than as a raw webhook. So all this has to

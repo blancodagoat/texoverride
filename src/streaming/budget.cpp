@@ -7,6 +7,8 @@
 #include "core/pattern.h"
 #include <windows.h>
 #include <dxgi1_4.h>
+typedef LONG NTSTATUS;
+#include <d3dkmthk.h>
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
@@ -20,6 +22,8 @@ static volatile LONG g_budgetFault = 0;
 static long g_budgetWrites = 0;
 static uint64_t g_vramTotal = 0;
 static uint64_t g_vramBudget = 0;
+static LUID g_card = {};                    // which card, for vramNow
+static volatile LONG g_cardKnown = 0;
 
 static bool vramTableSane(uint64_t* t, uint64_t* cur)   // refuse to write unless it looks like Cfx filled it
 {
@@ -89,10 +93,42 @@ static void probeVram()
             if (SUCCEEDED(a3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &vm)))
                 g_vramBudget = vm.Budget;
             a3->Release();
+            DXGI_ADAPTER_DESC1 d;
+            if (SUCCEEDED(best->GetDesc1(&d))) { g_card = d.AdapterLuid; InterlockedExchange(&g_cardKnown, 1); }
         }
         best->Release();
     }
     f->Release();
+}
+
+// Asked of Windows directly. A DXGI adapter kept open for this would keep its whole factory alive,
+// and mods put hooks in factories.
+void cardMemory(const void* luid, uint64_t* used, uint64_t* given, uint64_t* spilled)
+{
+    *used = *given = *spilled = 0;
+    static HMODULE gdi = GetModuleHandleW(L"gdi32.dll");
+    static auto open = (PFND3DKMT_OPENADAPTERFROMLUID)GetProcAddress(gdi, "D3DKMTOpenAdapterFromLuid");
+    static auto close = (PFND3DKMT_CLOSEADAPTER)GetProcAddress(gdi, "D3DKMTCloseAdapter");
+    static auto query = (PFND3DKMT_QUERYVIDEOMEMORYINFO)GetProcAddress(gdi, "D3DKMTQueryVideoMemoryInfo");
+    D3DKMT_OPENADAPTERFROMLUID card = {};
+    card.AdapterLuid = *(const LUID*)luid;
+    if (!open || !close || !query || open(&card) < 0) return;
+    D3DKMT_QUERYVIDEOMEMORYINFO on = {}, off = {};
+    on.hAdapter = off.hAdapter = card.hAdapter;
+    on.MemorySegmentGroup = D3DKMT_MEMORY_SEGMENT_GROUP_LOCAL;
+    off.MemorySegmentGroup = D3DKMT_MEMORY_SEGMENT_GROUP_NON_LOCAL;
+    if (query(&on) >= 0) {
+        *used = on.CurrentUsage; *given = on.Budget;
+        if (query(&off) >= 0) *spilled = off.CurrentUsage;
+    }
+    D3DKMT_CLOSEADAPTER done = { card.hAdapter };
+    close(&done);
+}
+
+void vramNow(uint64_t* used, uint64_t* given, uint64_t* spilled)
+{
+    *used = *given = *spilled = 0;
+    if (g_cardKnown) cardMemory(&g_card, used, given, spilled);
 }
 
 static uint64_t autoBudget(uint64_t current)
@@ -100,6 +136,14 @@ static uint64_t autoBudget(uint64_t current)
     uint64_t cap = g_vramBudget;
     if (!cap || (g_vramTotal && cap > g_vramTotal)) cap = g_vramTotal;   // Budget can span shared RAM
     return budgetFor(cap, current);
+}
+
+// The budget the game normally runs on right now, whoever set it. The value read at startup is
+// not enough: the slider can move, and FiveM applies the saved one after the plugin has looked.
+static uint64_t budgetNow()
+{
+    if (!g_vramTable) return g_budget ? g_budget : g_budgetCurr;
+    return g_vramTable[3];
 }
 
 static void budgetBeatImpl()
@@ -162,14 +206,18 @@ void decideBudget()
     }
 }
 
-void budgetBeat()
+static void budgetBeatLocked()
 {
-    if (!g_budget || g_budgetFault || !g_vramTable) return;
     __try { budgetBeatImpl(); }
     __except (EXCEPTION_EXECUTE_HANDLER) {
         InterlockedExchange(&g_budgetFault, 1);
         LOG_ERROR(LogCategory::Audit, "Texture budget: Fault writing budget table; raised budget disabled for session");
     }
+}
+
+void budgetBeat()
+{
+    if (g_budget && !g_budgetFault && g_vramTable) budgetBeatLocked();
 }
 
 // ===================== what the game is actually using (rage-graphics-five) =====================
@@ -207,6 +255,15 @@ static bool poolUsedBytes(uint64_t* used)
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 
+static uint64_t g_poolUsed = 0, g_poolCap = 0;   // game thread only
+
+bool poolNow(uint64_t* used, uint64_t* ceiling)
+{
+    *used = g_poolUsed;
+    *ceiling = g_poolCap;
+    return g_poolCap != 0;
+}
+
 void poolBeat()
 {
     if (!g_poolTried) {
@@ -220,8 +277,10 @@ void poolBeat()
 
     uint64_t used = 0;
     if (!poolUsedBytes(&used)) return;
-    uint64_t ceiling = g_budget ? g_budget : g_budgetCurr;   // ours if we raised it, else FiveM's
+    uint64_t ceiling = budgetNow();
     if (!ceiling) return;
+    g_poolUsed = used;
+    g_poolCap = ceiling;
 
     double pct = used * 100.0 / ceiling;
     LOG_DEV(LogCategory::Audit, "pool %.2f GB of %.2f GB (%.1f%%)", used / 1073741824.0, ceiling / 1073741824.0, pct);
@@ -248,7 +307,7 @@ void poolBeat()
         else
             LOG_WARN(LogCategory::Audit, "Texture pool is %.0f%% full (%.1f of %.1f GB). Textures can go blurry or missing from here. "
                                          "Your files are at most %.1f GB of that; the rest is the game and this server. "
-                                         "Lower Texture Quality in the game's graphics settings, or raise texture_budget in _settings.txt if your card has room",
+                                         "If your card has memory to spare, raise texture_budget in _settings.txt",
                      pct, used / 1073741824.0, ceiling / 1073741824.0, pack);
     }
 }

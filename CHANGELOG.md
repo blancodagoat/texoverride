@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.8.31 (2026-12-30)
+
+- New in game panel: press F11 to see which of your files the game has loaded, whose copy each one is, and how
+  full texture memory is. Pick another key, or none, with `xray` in `_settings.txt`.
+- The log now writes down stutters and your frame rate every minute. It says what the game was doing, and
+  when another program was using up your whole PC. Turn it off with `stutter_log = no`.
+- A pack folder you move in or rename while playing now loads right away. Before, nothing happened until
+  you restarted.
+- Live reload keeps working when you delete `tex_overrides` and make it again.
+- If you add two packs with the same file while playing, the copy in an `_override` folder wins. That is how it
+  already worked at startup.
+- If one copy of a file is broken and another folder has a good one, the good one is used.
+- A file that crashes the game stays switched off, even when `_quarantine.txt` cannot be written. Before, the
+  game could crash again on every second start.
+- A moved tattoo no longer gets the position of the one next to it when your `.xml` lists them in
+  another order than the game.
+- The log no longer says your file is loaded while the game still shows another copy.
+- The texture memory warning no longer tells you to lower Texture Quality.
+
+Your `_settings.txt` does not get the two new lines by itself. Both are on. Add `xray = no` or
+`stutter_log = no` if you do not want them.
+
 ## 0.8.30 (2026-12-28)
 
 - The log now tells you when a mod is only half installed. A clothing model with no texture, or a

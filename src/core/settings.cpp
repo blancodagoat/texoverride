@@ -14,7 +14,7 @@ Settings g_set;
 struct Marker { std::string path; std::string key; std::string value; };
 static std::vector<Marker> g_markers;
 
-// The file the plugin writes on first run. Everything is off, everything says what it does. The
+// The file the plugin writes on first run. Everything says what it does. The
 // point of the wording is that a player who has never opened a config file can still work out
 // what to change, so it explains rather than names.
 static const char* kDefaultSettings =
@@ -58,13 +58,34 @@ auto_update = no
 #   printscreen, f1 to f12, a single letter or digit, or no
 #   always keeps them off the screen the whole time you play
 hide_overlay = no
+
+
+# The x-ray panel.
+#
+# Press this key in game to see which of your files the game has in memory,
+# whose copy each one is, and how full texture memory is. Press it again to
+# close it. Only you can see it.
+#
+#   f1 to f12, a single letter or digit, or no
+xray = f11
+
+
+# Write stutters and the frame rate of every minute into texoverride.log, with
+# what the game was doing at that moment.
+stutter_log = yes
 )";
 
 // Generous on purpose: people write yes, on, true, 1, enabled. Anything else is off, which is
-// the safe direction for every option here.
+// the safe direction for whatever is off unless you say otherwise.
 static bool truthy(const std::string& v)
 {
     return v == "yes" || v == "on" || v == "true" || v == "1" || v == "enabled";
+}
+
+// For what is on unless you say otherwise: a typo does not switch it off.
+static bool falsy(const std::string& v)
+{
+    return v == "no" || v == "off" || v == "false" || v == "0" || v == "disabled";
 }
 
 // A key name from _settings.txt (hide_overlay) as a Windows virtual-key code. 0 means the user
@@ -116,6 +137,23 @@ static bool isDead(const std::string& k)
 {
     for (const char* d : kDeadKeys) if (k == d) return true;
     return false;
+}
+
+// Whole lines, however long: a note cut in two would have its second half read as a setting.
+static std::vector<std::string> readLines(FILE* f)
+{
+    std::string all;
+    char buf[4096];
+    for (size_t n; (n = fread(buf, 1, sizeof buf, f)) > 0; ) all.append(buf, n);
+    if (all.compare(0, 3, "\xEF\xBB\xBF") == 0) all.erase(0, 3);       // Notepad's mark at the start of a file
+    std::vector<std::string> lines;
+    for (size_t at = 0; at < all.size(); ) {
+        size_t end = all.find('\n', at);
+        end = end == std::string::npos ? all.size() : end + 1;
+        lines.push_back(all.substr(at, end - at));
+        at = end;
+    }
+    return lines;
 }
 
 static bool stripDeadKeys(std::vector<std::string>& lines)
@@ -183,14 +221,15 @@ void loadSettings()
     FILE* f = openFile(p, "rb");
     if (!f) return;
 
-    char line[512];
-    while (fgets(line, sizeof line, f)) {
+    for (const std::string& line : readLines(f)) {
         std::string k, v;
         if (!splitLine(line, k, v)) continue;
         if      (k == "off")             g_set.off           = g_set.off           || truthy(v);
         else if (k == "auto_update")     g_set.autoUpdate    = g_set.autoUpdate    || truthy(v);
         else if (k == "texture_budget" && g_set.budget.empty()) g_set.budget = v;
         else if (k == "hide_overlay") g_set.hideOverlay = v;
+        else if (k == "xray") g_set.xray = v;
+        else if (k == "stutter_log") g_set.stutterLog = !falsy(v);
     }
     fclose(f);
 }
@@ -224,8 +263,7 @@ void migrateSettings()
     {
         FILE* f = openFile(path, "rb");
         if (!f) return;
-        char buf[512];
-        while (fgets(buf, sizeof buf, f)) lines.push_back(buf);
+        lines = readLines(f);
         fclose(f);
     }
 
@@ -246,6 +284,7 @@ void migrateSettings()
         }
     }
     // a key the user deleted out of the file: append it rather than quietly lose the setting
+    if (!lines.empty() && lines.back().back() != '\n') lines.back() += "\n";
     for (size_t i = 0; i < g_markers.size(); ++i)
         if (!placed[i]) lines.push_back(g_markers[i].key + " = " + g_markers[i].value + "\n");
 

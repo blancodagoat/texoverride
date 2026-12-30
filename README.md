@@ -251,8 +251,8 @@ check, but none of texoverride's runtime machinery starts.
 ## Settings
 
 The first time it runs, the plugin writes `_settings.txt` into your `tex_overrides` folder. Open
-it in Notepad. Every option is listed, switched off, and explained where it sits. Change a word,
-save, restart FiveM.
+it in Notepad. Every option is listed and explained where it sits. Change a word, save, restart
+FiveM.
 
 ```
 # Install new versions on their own, without asking you first.
@@ -270,8 +270,19 @@ notes and the plugin skips them.
 | `texture_budget` | `auto`, `game`, or a number of GB |
 | `auto_update` | Installs new versions without asking |
 | `hide_overlay` | Keys that take FiveM's corner text off the screen for a moment (`printscreen`, `f1` to `f12`, a letter, a digit), or `always` |
+| `xray` | Key that opens a panel with your files, whose copy the game is showing and how full texture memory is. `f11` unless you change it, `no` for none |
+| `stutter_log` | On unless you say `no`. Writes stutters and the frame rate of every minute into the log |
 
-`yes`, `on`, `true` and `1` all mean on. Anything else means off. Capital letters do not matter.
+`yes`, `on`, `true` and `1` all mean on, `no`, `off`, `false` and `0` all mean off. Capital letters
+do not matter.
+
+If your `_settings.txt` is from an older version, the newer options are not in it, and they work as
+the table says. To turn one off, add a line yourself:
+
+```
+xray = no
+stutter_log = no
+```
 
 The log always carries full `DEBUG` detail, so there is nothing to switch on before you send it
 to someone. Three older options are gone and the plugin removes their lines from your file on
@@ -279,7 +290,7 @@ the next start: `debug` (always on now), `no_update_check` (the check always run
 `force_reload` (it made the game crash, see the 0.8.26 changelog).
 
 The file is only ever created, never rewritten, so your changes and any notes you add to it
-survive every update. Delete it and you get a fresh one with everything off.
+survive every update. Delete it and you get a fresh one with the normal values.
 
 If you used the older marker files (`_off`, `_debug`, `_budget.txt` and so on), you do not have
 to do anything. The first time the plugin runs it copies each one into `_settings.txt`, deletes
@@ -346,12 +357,19 @@ build it yourself and compare.
 ## Ban risk, stated plainly
 
 The total write to game code is one inline hook of about five bytes on a cosmetic asset-routing
-function, plus MinHook's trampoline page. Beyond that the plugin writes data, not code: the handle
-words of its own claimed slots in the streaming info table (the same words Cfx's loader writes
-when a server overrides a file), and the position floats of tattoo presets the user edited.
-Nothing else is touched. The plugin never reads or writes health, money, weapons, position, entity
-pools, network events or player state, so there is no gameplay advantage in it and nothing that
-changes what other players see.
+function, plus MinHook's trampoline page. Beyond that the plugin writes data, not code:
+
+- the handle words of its own claimed slots in the streaming info table, the same words Cfx's loader
+  writes when a server overrides a file
+- the position floats of tattoo presets you edited
+- the game's texture budget, unless `texture_budget = game`
+
+It also reads a few things for the log. With `stutter_log` on, it measures how long each frame takes,
+how busy the game's main and drawing threads are, and how busy your whole PC is. With `xray` or
+`hide_overlay` set, it checks whether that key is down. None of it leaves your PC.
+
+The plugin never reads or writes health, money, weapons, positions, entity pools, network events or
+player state, so there is no gameplay advantage in it and nothing that changes what other players see.
 
 The residual risk is real and worth stating: a generic code-integrity scan can flag the patch
 regardless of intent, and Cfx's tolerance of game-module hooks is practice, not a written
@@ -391,8 +409,8 @@ change.
 
 ## Build
 
-`build.bat`, with the free Visual Studio Build Tools 2022. Builds are reproducible, so the file you
-build yourself is byte for byte the file CI publishes.
+`build.bat`, with the free Visual Studio Build Tools 2022. Builds are reproducible: the same
+commit and the same compiler version give the same file, byte for byte.
 
 **[Requirements, the build stamp and CI](docs/build.md)**
 

@@ -16,16 +16,22 @@ call "%VSPATH%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 set "OUT=%TEMP%\texoverride-tests"
 if not exist "%OUT%" mkdir "%OUT%"
 REM One source list for all of them: a test links what it needs and ignores the rest.
-set "SRC=src\core\utils.cpp src\core\state.cpp src\core\logger.cpp src\core\settings.cpp src\core\pattern.cpp src\streaming\gate.cpp src\streaming\halves.cpp src\streaming\rsc.cpp src\features\placement.cpp src\features\update.cpp"
+set "SRC=src\core\utils.cpp src\core\state.cpp src\core\logger.cpp src\core\settings.cpp src\core\pattern.cpp src\streaming\gate.cpp src\streaming\halves.cpp src\streaming\rsc.cpp src\features\placement.cpp src\features\update.cpp src\features\xray_panel.cpp src\core\cfx.cpp src\features\folder_watch.cpp"
 set "FAILED="
 
 call :one test_gate_keys || set "FAILED=%FAILED% test_gate_keys"
 call :one test_slotkey   || set "FAILED=%FAILED% test_slotkey"
 call :one test_settings  || set "FAILED=%FAILED% test_settings"
 call :one test_halves    || set "FAILED=%FAILED% test_halves"
+call :one test_xray      || set "FAILED=%FAILED% test_xray"
+call :one test_folder_watch || set "FAILED=%FAILED% test_folder_watch"
 call :one test_reval     || set "FAILED=%FAILED% test_reval"
 call :one test_ctlpath   || set "FAILED=%FAILED% test_ctlpath"
 call :one test_parsers   || set "FAILED=%FAILED% test_parsers"
+call :one test_scanner || set "FAILED=%FAILED% test_scanner"
+call :alone test_placement || set "FAILED=%FAILED% test_placement"
+call :alone test_crash_saver || set "FAILED=%FAILED% test_crash_saver"
+call :alone test_updater || set "FAILED=%FAILED% test_updater"
 call :onemh test_minhook || set "FAILED=%FAILED% test_minhook"
 
 del /q "%OUT%\*.obj" 2>nul
@@ -35,7 +41,13 @@ echo all tests passed
 exit /b 0
 
 :one
-cl /nologo /std:c++17 /W4 /EHsc /MT /I src tools\%1.cpp %SRC% /Fe:"%OUT%\%1.exe" /Fo:"%OUT%\\" >nul || exit /b 1
+cl /nologo /std:c++17 /W4 /EHsc /MT /I src tools\%1.cpp %SRC% /Fe:"%OUT%\%1.exe" /Fo:"%OUT%\\" >"%OUT%\%1.txt" || (type "%OUT%\%1.txt" & exit /b 1)
+"%OUT%\%1.exe" || exit /b 1
+exit /b 0
+
+:alone
+REM Takes the file it tests in whole, to reach what is private there.
+cl /nologo /std:c++17 /W4 /wd4505 /EHsc /MT /I src tools\%1.cpp src\core\utils.cpp src\core\state.cpp src\core\logger.cpp src\core\settings.cpp src\core\pattern.cpp /Fe:"%OUT%\%1.exe" /Fo:"%OUT%\\" >"%OUT%\%1.txt" || (type "%OUT%\%1.txt" & exit /b 1)
 "%OUT%\%1.exe" || exit /b 1
 exit /b 0
 

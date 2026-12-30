@@ -109,6 +109,15 @@ static bool layoutFits(const PlColl& pc, uint8_t* coll)
     return true;
 }
 
+// Every name at its place, in the layout this file uses. One tattoo in another order would otherwise
+// get the values meant for its neighbour.
+static bool namesFit(const PlColl& pc, const uint8_t* P)
+{
+    for (size_t i = 0; i < pc.presets.size(); ++i)
+        if (*(const uint32_t*)(P + i * pc.stride + pc.nameOff) != pc.presets[i].hash) return false;
+    return true;
+}
+
 static bool placementSolveImpl(PlColl& pc, uint8_t* coll)
 {
     const size_t N = pc.presets.size();
@@ -140,7 +149,7 @@ static bool placementSolveImpl(PlColl& pc, uint8_t* coll)
             if (*(uint32_t*)(P + a) != pc.presets[0].hash) continue;
             for (uint32_t s = 4; s <= 0x100; s += 4) {                  // preset stride
                 bool ok = true;
-                for (size_t i = 1; i < N && i < 6; ++i)
+                for (size_t i = 1; i < N; ++i)
                     if (*(uint32_t*)(P + a + i * s) != pc.presets[i].hash) { ok = false; break; }
                 if (!ok) continue;
                 for (uint32_t f = 0; f + 20 <= s; f += 4) {             // uvX offset; uv/scale/rot are contiguous
@@ -204,7 +213,7 @@ static void placementBeat()
         // The count too, every beat: a collection rebuilt with fewer presets but the same first
         // one would otherwise take writes past the end of its array, which no SEH can catch.
         if ((uintptr_t)P < 0x10000 || *(uint16_t*)(coll + pc.arrOff + 8) != (uint16_t)pc.presets.size()
-            || *(uint32_t*)(P + pc.nameOff) != pc.presets[0].hash) { pc.solved = false; continue; }
+            || !namesFit(pc, P)) { pc.solved = false; continue; }
         for (size_t i = 0; i < pc.presets.size(); ++i) {
             float* q = (float*)(P + i * pc.stride + pc.uvOff);
             for (int k = 0; k < 5; ++k) {

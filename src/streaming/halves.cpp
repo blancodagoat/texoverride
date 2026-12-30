@@ -20,7 +20,7 @@ static std::string texturePrefix(const std::string& key)
 // Checked against every ped collection in the game: all 9,236 texture sets include letter a, and
 // only 4 of 7,637 freemode models have no texture set beside them. The first eight endings are all
 // the game uses; the rest are ones packs are known to use.
-static bool gameHasTexture(const std::string& prefix, const std::function<bool(const std::string&)>& gameHas)
+static bool gameHasTexture(const std::string& prefix, const std::function<int(const std::string&)>& gameHas)
 {
     static const char* kEnds[] = { "_uni", "_whi", "", "_bla", "_lat", "_chi", "_ara", "_pak",
                                    "_bal", "_jam", "_kor", "_ita" };
@@ -30,7 +30,7 @@ static bool gameHasTexture(const std::string& prefix, const std::function<bool(c
 }
 
 std::vector<Half> findHalves(const std::vector<std::string>& keys,
-                             const std::function<bool(const std::string&)>& gameHas)
+                             const std::function<int(const std::string&)>& gameHas)
 {
     std::vector<Half> out;
     const std::set<std::string> mine(keys.begin(), keys.end());
@@ -50,7 +50,7 @@ std::vector<Half> findHalves(const std::vector<std::string>& keys,
         const std::string stem = key.substr(0, key.size() - 4), ext = key.substr(key.size() - 4);
         const bool hi = stem.size() > 3 && stem.compare(stem.size() - 3, 3, "_hi") == 0;
         const std::string partner = hi ? stem.substr(0, stem.size() - 3) + ext : stem + "_hi" + ext;
-        if (!mine.count(partner) && gameHas(partner))
+        if (!mine.count(partner) && gameHas(partner) == 1)
             out.push_back({ hi ? Half::StockBase : Half::StockHi, key, partner });
     }
     return out;

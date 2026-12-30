@@ -11,7 +11,8 @@ enum SlotWhy {
     SLOT_BAD_NAME,
     SLOT_NO_MANAGER,
     SLOT_NO_MODULE,
-    SLOT_NO_NAME
+    SLOT_NO_NAME,
+    SLOT_FAULT          // the game's own lookup faulted: says nothing about the name
 };
 
 // What one claim came to.
@@ -28,6 +29,8 @@ void resolveOccupiedSlotExports();   // Setup(), and again later if FiveM's DLL 
 void slotMemoryCost(uint32_t id, uint64_t* virt, uint64_t* phys);
 uint32_t targetStreamingId(const char* slot, int* why = nullptr);
 bool validStreamingId(uint32_t id);
+// The slot the game reads for this file. A name can own two; the one in memory is the one in use.
+uint32_t slotInUse(const Ov& ov);
 
 // The one claim both the startup pass and live reload make. Calls into the game's register
 // function, so it runs on a thread the game registers from (the streaming hook or the main-thread

@@ -56,6 +56,11 @@ nobody has to ask you to turn something on and send the log again.
 | `HALF INSTALLED: file has no texture` | A clothing model with no matching texture anywhere. Copy the mod's `.ytd` files in beside the `.ydd` |
 | `HALF INSTALLED: a is yours but b is not` | The model has a close-up copy (`_hi`) and only one of the two is yours, so the original shows at some distances |
 | `Texture pool is N% full` | Texture memory is nearly used up. The line says whether your files or the server are the reason |
+| `STUTTER: N ms = ...` | One frame took much longer than usual, and what the game was doing. `WHOLE PC N% BUSY` at the end means the processor was full, so look for another program that is running |
+| `Last minute: N fps ...` | Frame rate, stutters and texture memory over the last minute |
+| `this PC: ...` | How busy all programs together kept your PC in that minute, and how much graphics memory the game used |
+| `INSTEAD slot - ...` | The first copy of a file could not be loaded, so another folder's copy is used |
+| `tex_overrides is gone` / `is back` | The folder was deleted while you were playing, and watched again once it was back |
 | `REDIRECT name -> file` | A server file was swapped for yours |
 | `PLACEMENT: ...` | A tattoo position change was applied |
 | `LIVE-ADD` / `LIVE-TAKEOVER` / `LIVE-UPDATE` | A file you changed while playing was picked up |

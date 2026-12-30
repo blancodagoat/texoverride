@@ -19,8 +19,8 @@ character and leave the rest of the game room to breathe.
 
 If it still happens with a light pack, it is the server, not you. You do not need to touch the
 Extended Texture Budget slider for it: the plugin already raises that ceiling for you at startup,
-and puts it back every time the settings screen overwrites it. Lowering Texture Quality one step
-still helps.
+and puts it back every time the settings screen overwrites it. If your card has memory to spare, you
+can raise it further with `texture_budget`, see below.
 
 ### The budget, and why a good graphics card does not save you
 

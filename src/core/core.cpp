@@ -15,6 +15,9 @@
 #include "features/scanner.h"
 #include "features/live_reload.h"
 #include "features/clean_shot.h"
+#include "features/xray.h"
+#include "features/stutter.h"
+#include "features/xray_panel.h"
 #include "MinHook.h"
 #include <windows.h>
 #include <cstdio>
@@ -168,17 +171,17 @@ static void claimAll()
         for (auto& ov : g_ovs) {
             if (!ov.handle) { ++nohandle; continue; }
             bool any = false, all = true;
+            uint32_t theirs = 0;
             for (uint32_t which : { ov.id, ov.altId }) {
                 if (which >= (uint32_t)g_mgr->numEntries) continue;
                 any = true;
-                if (g_mgr->entries[which].handle != ov.handle) all = false;
+                if (g_mgr->entries[which].handle != ov.handle) { all = false; theirs = g_mgr->entries[which].handle; }
             }
             if (!any) { ++nohandle; continue; }
             if (all) ++pointing;
             else {
                 ++elsewhere;
-                LOG_WARN(LogCategory::Verify, "  NOT OURS YET: %s (id=%u alt=%u ours=%08x, pool holds %08x)", ov.slot, ov.id, ov.altId,
-                         ov.handle, g_mgr->entries[ov.id < (uint32_t)g_mgr->numEntries ? ov.id : ov.altId].handle);
+                LOG_WARN(LogCategory::Verify, "  NOT OURS YET: %s (id=%u alt=%u ours=%08x, pool holds %08x)", ov.slot, ov.id, ov.altId, ov.handle, theirs);
             }
         }
         LOG_INFO(LogCategory::Verify, "Status: %d slot(s) pointing to user files, %d still point to game files (re-asserted each second), %d unassigned",
@@ -191,10 +194,11 @@ static void claimAll()
           for (auto& ov : g_ovs) {
               if (ov.id >= (uint32_t)g_mgr->numEntries) continue;
               uint32_t f = g_mgr->entries[ov.id].flags;
+              if ((f & 3) == 1) copyWasThereFirst(ov, ov.id);
               if ((f & 3) == 1) ++resident; else if ((f & 3) == 0) ++cold; else ++pending;
               if ((f >> 16) & 1) ++pinned;
               if ((f & 3) == 1)
-                  LOG_WARN(LogCategory::Verify, "  ALREADY IN MEMORY: %s (status=%s, strflags=%04x, deps=%u); game will reload when re-equipped",
+                  LOG_WARN(LogCategory::Verify, "  ALREADY IN MEMORY: %s (status=%s, strflags=%04x, deps=%u); restart FiveM if your version does not show",
                            ov.slot, strStatusText(f), (unsigned)(f >> 16), (unsigned)((f >> 2) & 0x3FFF));
           }
           LOG_INFO(LogCategory::Verify, "Residency at claim time: %d resident in memory, %d loading, %d cold, %d persistent",
@@ -251,8 +255,9 @@ static void reportHalvesIfDue()
     std::vector<Half> halves = findHalves(keys, [](const std::string& k) {
         int why = SLOT_OK;
         targetStreamingId(k.c_str(), &why);
-        return why != SLOT_NO_NAME;
+        return why == SLOT_OK ? 1 : why == SLOT_NO_NAME ? 0 : -1;
     });
+    xraySetHalves(halves);
     int shown = 0;
     for (auto& h : halves) {
         if (++shown > 50) break;
@@ -488,7 +493,10 @@ static void noteFirstLoad(Ov& ov, uint32_t which, const StrEntry& e, BeatState& 
     // RemoveObject on clothing a ped is still drawing, and the game answered with ERR_GEN_PAGE_1
     // on every server that contests a slot. Cfx only runs that sequence when a resource is torn
     // down. So say whose copy it is and leave it alone.
-    if (readBy != ov.handle)
+    // The slot can hold our handle and still show what was loaded before we took it.
+    if (readBy == ov.handle && copyIsNotYours(ov, which))
+        LOG_WARN(LogCategory::Claim, "LOADED: %s from the GAME file, before yours was there%s; your file shows once the game reloads it, or after a restart", ov.slot, cost);
+    else if (readBy != ov.handle)
         LOG_WARN(LogCategory::Claim, "LOADED: %s from the GAME file (handle %08x)%s; your file shows once the game reloads it, or after a restart", ov.slot, readBy, cost);
     else if (ov.loadEdgeSeen || !ov.reclaimedEarly)
         LOG_DEBUG(LogCategory::Claim, "LOADED: %s from your file%s", ov.slot, cost);
@@ -538,7 +546,8 @@ static void reassertBeat(BeatState& bs)
             uint32_t appeared = targetStreamingId(ov.slot);
             if (validStreamingId(appeared)) {
                 ov.id = appeared;
-                if (++g_lateBinds <= 60)
+                if (++g_lateBinds == 61) LOG_INFO(LogCategory::Claim, "LATE-BIND: 60 listed, the rest only counts");
+                if (g_lateBinds <= 60)
                     LOG_INFO(LogCategory::Claim, "LATE-BIND: %s (target id=%u raw handle=%08x)", ov.slot, ov.id, ov.handle);
             }
         }
@@ -549,6 +558,7 @@ static void reassertBeat(BeatState& bs)
             if (which >= (uint32_t)g_mgr->numEntries) continue;
             StrEntry& e = g_mgr->entries[which];
             const uint32_t status = e.flags & 3;
+            if (which == slotInUse(ov)) trackCopy(ov, which, e.handle, status);
             bool loaded = status == 1;
             if (loaded) ++bs.loaded;
             // Whose file the game reads is settled when the load STARTS. Sample the handle while
@@ -557,6 +567,8 @@ static void reassertBeat(BeatState& bs)
             if (status >= 2 && !ov.loadedSeen) { ov.loadHandle = e.handle; ov.loadEdgeSeen = 1; }
             if (loaded && !ov.loadedSeen) noteFirstLoad(ov, which, e, bs);
             const bool ours = e.handle == ov.handle;
+            // Ours, and nothing in memory yet: whatever is loaded from here on is read from our file.
+            if (ours && !status && !ov.loadedSeen) ov.reclaimedEarly = 0;
             // Before writing back, check the slot still carries OUR name. FiveM frees a slot the
             // server created once its resource is gone (CfxCollection_RemoveStreamingTag sets
             // handle 0, the unload before a reconnect calls RemoveSlot), and the store hands that
@@ -575,7 +587,8 @@ static void reassertBeat(BeatState& bs)
                     if (why != SLOT_OK && why != SLOT_NO_NAME) continue;
                     uint32_t& ref = (which == ov.altId) ? ov.altId : ov.id;
                     ref = validStreamingId(byName) ? byName : 0xFFFFFFFF;
-                    if (++bs.moved <= 60)
+                    if (++bs.moved == 61) LOG_INFO(LogCategory::Claim, "MOVED: 60 listed, the rest only counts");
+                    if (bs.moved <= 60)
                         LOG_INFO(LogCategory::Claim, "MOVED: %s no longer lives at id=%u (handle there %08x); %s", ov.slot, which, e.handle,
                                  ref == 0xFFFFFFFF ? "name unknown, waiting for it to come back" : "following the name to its new id");
                     continue;
@@ -589,8 +602,9 @@ static void reassertBeat(BeatState& bs)
             if (!ov.loadedSeen) ov.reclaimedEarly = 1;
             // Taking a slot back that is already resident is the same problem as the LOADED case
             // above: the handle is ours now, the pixels are still theirs.
-            if (++g_reclaims <= 60) LOG_INFO(LogCategory::Claim, "RECLAIM: %s (id=%u, %08x -> %08x)%s", ov.slot, which, old, ov.handle,
-                                              !loaded ? "" : " - already in memory from the game file, applies after reload");
+            if (++g_reclaims == 61) LOG_INFO(LogCategory::Claim, "RECLAIM: 60 listed, the rest only counts in the heartbeat");
+            if (g_reclaims <= 60) LOG_INFO(LogCategory::Claim, "RECLAIM: %s (id=%u, %08x -> %08x)%s", ov.slot, which, old, ov.handle,
+                                              !loaded ? "" : ov.copyHandle == ov.handle ? " - your copy is in memory" : " - another copy is in memory, applies after reload");
         }
     }
 }
@@ -745,6 +759,8 @@ static void Setup()
         connectFramePump();
         connectFirstLoad();
         connectShotGate();
+        connectXray();
+        connectStutter();
     }
 }
 

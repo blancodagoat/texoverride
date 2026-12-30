@@ -78,6 +78,11 @@ int main()
     DENY("x64/heada_000_r.ydd");        // prefix must be a whole slot name
     DENY("x64/head_abc_r.ydd");         // and the number must be a number
 
+    want(secondCopyWins("a/x.ytd", "b/x.ytd", true),          false, "the first copy stays");
+    want(secondCopyWins("a/x.ytd", "B_Override\\x.ytd", true), true,  "an _override folder wins");
+    want(secondCopyWins("a_override/x.ytd", "b_override/x.ytd", true), false, "both: the first");
+    want(secondCopyWins("a_override/x.ytd", "b/x.ytd", false), true,  "the first is gone: it was moved");
+
     // hasExt takes the extension's real length; it used to assume four characters
     want(hasExt("shop_tattoo.meta", ".meta"), true,  "hasExt .meta");
     want(hasExt("x.ytd", ".ytd"),             true,  "hasExt four characters");

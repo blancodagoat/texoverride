@@ -34,6 +34,15 @@ assert(r.level === "bad" && r.files[0].includes("sultan_hi.yft"));
 assert.strictEqual(one("ERROR", "CORE", "Streaming hook pattern NOT FOUND; plugin disabled for this session").title, "The plugin switched itself off");
 assert.strictEqual(one("WARN", "CLAIM", "LOADED: a.ytd from the GAME file (handle 00000001); your file shows once the game reloads it, or after a restart").files[0], "a.ytd");
 
+assert.strictEqual(one("INFO", "CORE", "STUTTER: 60 ms = FiveM 0 + game and scripts 12 + waiting for render 48 (usually 15.4). Main thread 16% busy, render thread 33%, texture memory 21% full, loading 0 before and 0 after, 4.7 MB read, 3129 page faults, 3171 files loaded, WHOLE PC 100% BUSY, another program may be the cause").title, "Your PC was too busy");
+assert.strictEqual(one("WARN", "CLAIM", "LOADED: b.ytd from the GAME file, before yours was there (1.0 MB texture, 0.0 MB virtual with dependencies); your file shows once the game reloads it, or after a restart").files[0], "b.ytd");
+assert.deepStrictEqual(one("WARN", "SCAN", "HUGE  my car.ytd - 40.0 MB of graphics data (loaded; if crashing, shrink with CodeWalker)").files, ["my car.ytd"]);
+// a file that was still being copied: fine once it has loaded, a problem if it never does
+const early = line("WARN", "SCAN", "NOT A GAME FILE big.ytd - no RSC7 header (export it with OpenIV, not a raw dump); not loaded");
+const added = line("INFO", "LIVE", "LIVE-ADD: big.ytd <- tex_overrides/big.ytd (id=5 handle=00000007)");
+assert(!titles(log(...good, early, added)).includes("Not a real game file"));
+assert(titles(log(...good, added, early)).includes("Not a real game file"));
+
 // 4. a server's file name cannot fake a finding
 assert(analyze(log(...good, line("INFO", "COLLECTION", "Server file:       IGNORED SKIP x.ydr   [overridable, put yours in tex_overrides/]"))).ok);
 
@@ -41,6 +50,7 @@ assert(analyze(log(...good, line("INFO", "COLLECTION", "Server file:       IGNOR
 const full = line("DEBUG", "AUDIT", "Texture pool: 11.3 GB of 10.3 GB in use (110%)");
 assert(analyze(log(...good, full)).findings[0].text.includes("None of your files"));
 assert(titles(log(...good, full)).includes("Texture memory was full"));
+assert(!/lower|quality/i.test(analyze(log(...good, full)).findings[0].text));   // never worse graphics
 assert(analyze(log(...good, full, full.replace("110%", "40%"))).ok);
 
 // 6. empty folder, no server, wrong file

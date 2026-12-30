@@ -7,13 +7,24 @@
 #include <cstdio>
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 static std::string s_inflight, s_quarantine;
 static std::unordered_set<std::string> s_keys;   // written at startup only, read by both scans
 static bool s_ran = false;                       // crashSaverStartup has processed the old journal
 static volatile LONG s_hot = 0;                  // the startup claim loop owns the journal
 static volatile ULONGLONG s_clearAt = 0;         // a live batch's window ends here; 0 = none open
+static long s_keep = 0;                          // bytes of a live batch in front of the startup loop's key
 static FILE* s_journal = nullptr;                // held open across the startup loop
+// Names of an earlier crash that _quarantine.txt would not take. The journal is all that remembers
+// them then, so they stay in front of everything else in it and it is never deleted.
+static std::vector<std::string> s_unsaved;
+
+static void journalDone()                        // nothing at risk any more
+{
+    if (s_unsaved.empty()) { deleteFile(s_inflight); return; }
+    if (FILE* f = openFile(s_inflight, "wb")) { for (auto& k : s_unsaved) fprintf(f, "%s\n", k.c_str()); fclose(f); }
+}
 
 void crashSaverInit()
 {
@@ -29,7 +40,7 @@ bool isQuarantined(const std::string& key)
 // Reads one key per line into s_keys; returns how many lines held one.
 static int readKeys(FILE* f)
 {
-    char line[512]; int n = 0;
+    static char line[33000]; int n = 0;                  // longer than any path Windows allows
     while (fgets(line, sizeof line, f)) {
         std::string k = trim(line);
         if (k.empty()) continue;
@@ -47,13 +58,18 @@ void crashSaverStartup()
         std::unordered_set<std::string> before = s_keys;
         int any = readKeys(f);
         fclose(f);
-        if (FILE* q = openFile(s_quarantine, "ab")) {
-            for (auto& k : s_keys) if (!before.count(k)) fprintf(q, "%s\n", k.c_str());
-            fclose(q);
+        bool kept = !any;
+        if (FILE* q = any ? openFile(s_quarantine, "ab") : nullptr) {
+            kept = true;
+            for (auto& k : s_keys) if (!before.count(k) && fprintf(q, "%s\n", k.c_str()) < 0) kept = false;
+            if (fclose(q) == EOF) kept = false;
         }
+        // If they could not be written down, the journal is all that remembers them.
+        if (kept) deleteFile(s_inflight);
+        else for (auto& k : s_keys) if (!before.count(k)) s_unsaved.push_back(k);
+        if (!kept) LOG_WARN(LogCategory::Scan, "CRASH SAVER: cannot write _quarantine.txt; is it read only?");
         if (any) LOG_WARN(LogCategory::Scan, "CRASH SAVER: Last run died while registering file(s); quarantined to prevent crash loop");
     }
-    deleteFile(s_inflight);
     if (FILE* f = openFile(s_quarantine, "rb")) {
         readKeys(f);
         fclose(f);
@@ -69,7 +85,13 @@ void crashSaverStartup()
 void journalBegin()
 {
     InterlockedExchange(&s_hot, 1);
-    s_journal = openFile(s_inflight, "wb");
+    // Names of a live batch that is still in its 30 seconds stay in front of ours.
+    s_journal = openFile(s_inflight, s_clearAt ? "ab" : "wb");
+    s_keep = 0;
+    if (!s_journal) return;
+    if (!s_clearAt) for (auto& k : s_unsaved) fprintf(s_journal, "%s\n", k.c_str());
+    fflush(s_journal);
+    fseek(s_journal, 0, SEEK_END); s_keep = ftell(s_journal);
 }
 
 void journalOne(const char* key)
@@ -78,16 +100,16 @@ void journalOne(const char* key)
     // Empty it and write the one key. The game can only fault inside the register call that
     // comes after this, never in here, so there is no moment where the journal names nothing.
     fflush(s_journal);
-    _chsize_s(_fileno(s_journal), 0);
-    rewind(s_journal);
+    _chsize_s(_fileno(s_journal), s_keep);
+    fseek(s_journal, s_keep, SEEK_SET);
     fputs(key, s_journal); fputc('\n', s_journal);
     fflush(s_journal);
 }
 
 void journalEnd()
 {
-    if (s_journal) { fclose(s_journal); s_journal = nullptr; }
-    deleteFile(s_inflight);   // whole loop survived; nothing to quarantine
+    if (s_journal) { fflush(s_journal); _chsize_s(_fileno(s_journal), s_keep); fclose(s_journal); s_journal = nullptr; }
+    if (!s_clearAt) journalDone();   // whole loop survived; nothing to quarantine
     InterlockedExchange(&s_hot, 0);
 }
 
@@ -114,7 +136,7 @@ bool journalTick(bool workPending)
     if (GetTickCount64() < at || workPending) return true;
     // survived the risky window; nothing to quarantine. Unless the startup claim is holding the
     // journal right now (the watcher can start before it on the time fallback).
-    if (!InterlockedCompareExchange(&s_hot, 0, 0)) deleteFile(s_inflight);
+    if (!InterlockedCompareExchange(&s_hot, 0, 0)) journalDone();
     s_clearAt = 0;
     return false;
 }
@@ -133,6 +155,6 @@ bool journalTick(bool workPending)
 // that file once, loudly, in the log.
 void journalOnDetach()
 {
-    if (s_ran && !s_inflight.empty() && !InterlockedCompareExchange(&s_hot, 0, 0) && !s_clearAt)
+    if (s_ran && !s_inflight.empty() && !InterlockedCompareExchange(&s_hot, 0, 0) && !s_clearAt && s_unsaved.empty())
         deleteFile(s_inflight);
 }

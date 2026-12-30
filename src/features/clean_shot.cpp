@@ -120,7 +120,8 @@ void shotKeyTick()
             DWORD pid = 0;
             GetWindowThreadProcessId(GetForegroundWindow(), &pid);
             if (pid == GetCurrentProcessId()) {
-                InterlockedExchange64(&g_hideUntil, (LONG64)GetTickCount64() + 1500);
+                const LONG64 until = (LONG64)GetTickCount64() + 1500;      // never shorter than it already is: "always" stays
+                if (InterlockedCompareExchange64(&g_hideUntil, 0, 0) < until) InterlockedExchange64(&g_hideUntil, until);
                 LOG_DEV(LogCategory::Core, "hide_overlay: screenshot key vk=0x%02X pressed, overlays off for 1.5s", g_keys[i]);
             }
             else

@@ -3,7 +3,7 @@
 #include <string>
 
 // One settings file. tex_overrides\_settings.txt is written on first run with every option
-// listed, explained in plain English and switched off, so a user changes a word rather than
+// listed and explained in plain English, so a user changes a word rather than
 // guessing at a filename Explorer will not let them type.
 //
 // The old marker files (_off, _debug, _verbose, _budget, _auto_update, _no_update_check, with or
@@ -19,6 +19,8 @@ struct Settings
     bool off            = false;
     bool autoUpdate     = false;
     std::string budget;   // raw value; resolved in readBudgetFile, which can actually log
+    std::string xray    = "f11";   // key that opens the x-ray panel. The default is here too, because existing _settings.txt files never gain a line
+    bool stutterLog     = true;    // stutter lines and the minute lines in the log
     std::string hideOverlay;   // comma separated screenshot keys, or "always"; empty = leave FiveM's overlays alone
 };
 

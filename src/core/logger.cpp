@@ -47,6 +47,20 @@ void logInit(const std::string& path)
     InitializeCriticalSection(&s_cs);
     s_init = true;
     std::wstring w = widen(path), old = widen(path + ".old");
+#ifdef TEXOVERRIDE_DEV
+    // A test session must survive any number of launches after it, so a dev build keeps every
+    // log, named by when it was last written, in a folder of its own.
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    FILETIME lt;
+    SYSTEMTIME st;
+    if (GetFileAttributesExW(w.c_str(), GetFileExInfoStandard, &a) && FileTimeToLocalFileTime(&a.ftLastWriteTime, &lt) && FileTimeToSystemTime(&lt, &st)) {
+        const std::string dir = path.substr(0, path.find_last_of("\\/") + 1) + "texoverride_logs";
+        char name[48];
+        snprintf(name, sizeof name, "\\%04d-%02d-%02d_%02d-%02d-%02d.log", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
+        CreateDirectoryW(widen(dir).c_str(), nullptr);
+        CopyFileW(w.c_str(), widen(dir + name).c_str(), TRUE);
+    }
+#endif
     if (!MoveFileExW(w.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING))
         DeleteFileW(w.c_str());   // rotation blocked (file held open): keep "fresh log" true
 }

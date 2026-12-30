@@ -35,6 +35,10 @@ struct Ov {
     uint32_t loadHandle = 0;      // handle in the entry while the load was in flight
     uint8_t loadEdgeSeen = 0;     // 1 if a beat caught this slot mid-load, so loadHandle is real
     uint8_t reclaimedEarly = 0;   // 1 if the slot was reclaimed before its first LOADED
+    // Whose copy is in memory right now, for the x-ray panel (trackCopy, xray_panel.h).
+    uint32_t copyAt = 0xFFFFFFFF;  // the index these two describe
+    uint32_t copyHandle = 0;       // handle the copy in memory was read through
+    uint8_t copySeen = 0;          // 1 while copyHandle means anything
 };
 
 struct StrEntry {

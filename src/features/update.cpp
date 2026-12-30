@@ -58,6 +58,8 @@ static bool parseHttpsUrl(const std::string& url, std::wstring& host, std::wstri
     return !host.empty();
 }
 
+static const DWORD kMostBytes = 50 * 1024 * 1024;      // the plugin is under one; anything near this is not it
+
 static bool downloadHttpsFile(const std::string& url, const std::string& destPath)
 {
     std::wstring host, path;
@@ -98,6 +100,7 @@ static bool downloadHttpsFile(const std::string& url, const std::string& destPat
         DWORD written = 0;
         if (!WriteFile(hFile, buf, got, &written, nullptr) || written != got) { ok = false; break; }
         totalWritten += written;
+        if (totalWritten > kMostBytes) { ok = false; SetLastError(ERROR_FILE_TOO_LARGE); break; }
     }
     CloseHandle(hFile);
     if (!ok) {
@@ -277,7 +280,10 @@ static std::string fetchLatestRelease()
     if (r && WinHttpSendRequest(r.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, nullptr, 0, 0, 0)
           && WinHttpReceiveResponse(r.h, nullptr)) {
         char buf[4096]; DWORD got = 0;
-        while (WinHttpReadData(r.h, buf, sizeof buf, &got) && got) body.append(buf, got);
+        while (WinHttpReadData(r.h, buf, sizeof buf, &got) && got) {
+            body.append(buf, got);
+            if (body.size() > 4 * 1024 * 1024) { body.clear(); break; }
+        }
     }
     return body;
 }
@@ -347,6 +353,10 @@ static void updateCheck()
 DWORD WINAPI UpdateCheck(LPVOID)
 {
     if (g_off) return 0;
+    // Not in the first seconds: that is when FiveM starts everything else at once, and going online
+    // makes Windows load more DLLs in the middle of it. On 2026-12-28 this thread died there, inside
+    // a Windows lock whose list of waiting threads pointed at one that was already gone.
+    Sleep(20000);
     // A thread that lets an exception out takes the whole process with it (std::terminate).
     try { updateCheck(); }
     catch (...) { LOG_ERROR(LogCategory::Update, "Update check stopped (out of memory)"); }
