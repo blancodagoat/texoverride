@@ -6,7 +6,7 @@ What the plugin needs is read out of its own source, so this list cannot go stal
   1. every game build in FiveM's source has an FX_ASI_BUILD line in texoverride.rc. Without one,
      FiveM refuses the plugin, and a plugin that never loads cannot update itself.
   2. every FiveM function the plugin looks up by name is still in production, beta and canary.
-  3. every byte pattern the plugin scans the game for is still the one FiveM uses.
+  3. every byte pattern the plugin took from FiveM is still the one FiveM uses.
 
 It cannot prove a new build works. That still takes one session in game.
 Exit code: 0 all fine, 1 something changed, 2 the check itself could not run. Standard library only.
@@ -21,7 +21,10 @@ CDN = "https://cfx-content.akamaized.net/updates"
 CHANNELS = ("production", "beta", "canary")
 STREAMING = "components/gta-streaming-five/src/"
 PATTERN_FILES = [STREAMING + f for f in ("Streaming.cpp", "LoadStreamingFile.cpp", "PatchTattooSort.cpp",
-                                         "PatchExtendedBudgeting.cpp")]
+                                         "PatchExtendedBudgeting.cpp", "EntitySystem.cpp")]
+PATTERN_FILES.append("components/rage-graphics-five/src/grcTexture.cpp")
+# Found by us, never in FiveM's source, so there is nothing to compare them with. Dev builds only.
+OUR_PATTERNS = {"limits_watch.cpp PAT_SIZE", "limits_watch.cpp PAT_RANGE"}
 
 
 def get(url, headers=False, send=()):
@@ -132,9 +135,10 @@ def check():
 
     theirs = " ".join(re.sub(r"\s+", " ", fivem_source(f)) for f in PATTERN_FILES).upper()
     for name, pat in pats.items():
-        if pat not in theirs:
+        if name not in OUR_PATTERNS and pat not in theirs:
             found.append(f"**Pattern changed:** `{name}` (`{pat}`) is no longer in FiveM's source, so the game code it finds has probably moved.")
-    print(len(pats), "patterns compared")
+    ours = sorted(OUR_PATTERNS & pats.keys())
+    print(len(pats) - len(ours), "patterns compared, not in FiveM's source:", ", ".join(ours) or "none")
 
     seen = {}
     for chan in CHANNELS:
