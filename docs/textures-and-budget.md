@@ -22,6 +22,14 @@ Extended Texture Budget slider for it: the plugin already raises that ceiling fo
 and puts it back every time the settings screen overwrites it. If your card has memory to spare, you
 can raise it further with `texture_budget`, see below.
 
+To see what fills the memory, press F11 in game. The panel splits it into the server's files, the game's own and
+yours, shows what type of file it is, and names the server resources and files that take the most.
+
+If you work on the server, `texoverride_server_files.csv` next to the log has all of its files, not only the biggest
+five. Look for a high "uncompressed MB" first: saved as DXT5 or BC7, such a texture takes a quarter of the memory.
+"Times loaded" and "times in use" show which files are always there. The list covers this session only, and a `?`
+means the plugin could not read the textures in that file.
+
 ### The budget, and why a good graphics card does not save you
 
 The Extended Texture Budget slider does not set a size. It multiplies a fixed base of about 2.9 GB,

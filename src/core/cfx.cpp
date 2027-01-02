@@ -90,6 +90,20 @@ bool cfxConnect(void* fwEventObject, std::function<bool()> fn)
     }
 }
 
+// At the end instead of the front, with the same one atomic write: the last node's next goes from
+// null to ours. If somebody else gets there first, their node stays and we go behind it. The
+// highest order there is, so whatever Cfx inserts later by its own rule stays in front of ours.
+bool cfxConnectLast(void* fwEventObject, std::function<bool()> fn)
+{
+    auto* ev = (CfxEvent*)fwEventObject;
+    auto* node = (CfxEventNode*)cfxMakeNode(fwEventObject, std::move(fn), 0x7FFFFFFF);
+    if (!node) return false;
+    void* volatile* at = (void* volatile*)&ev->head;
+    while (void* there = InterlockedCompareExchangePointer(at, node, nullptr))
+        at = (void* volatile*)&((CfxEventNode*)there)->next;
+    return true;
+}
+
 static bool readPtr(const void* p, uintptr_t* out)
 {
     __try { *out = *(const uintptr_t*)p; return true; }

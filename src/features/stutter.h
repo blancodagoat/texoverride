@@ -1,9 +1,12 @@
 #pragma once
 
+#include <cstdint>
+
 // Writes down every stutter with what was going on at that moment, so the log can say whether
 // the game was busy, waiting, loading, or short of texture memory. Reads and logs, nothing else.
 void connectStutter();   // Setup(), on the loader thread, like every other event subscription
 void stutterTick();      // game main thread, once a frame, before the plugin's own work
+bool streamerCounts(int* pending, uint32_t* loaded);   // files asked for and not there yet, files loaded
 void stutterOwnWork(double ms);   // game main thread: what the plugin itself used up, before or after that
 
 // One frame against the usual one. Long on its own terms, so 30 fps is not one long stutter.

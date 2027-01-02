@@ -229,6 +229,7 @@ void loadSettings()
         else if (k == "texture_budget" && g_set.budget.empty()) g_set.budget = v;
         else if (k == "hide_overlay") g_set.hideOverlay = v;
         else if (k == "xray") g_set.xray = v;
+        else if (k == "cleanup") { g_set.cleanupMax = v == "max"; g_set.cleanup = g_set.cleanupMax || truthy(v); }
         else if (k == "stutter_log") g_set.stutterLog = !falsy(v);
     }
     fclose(f);

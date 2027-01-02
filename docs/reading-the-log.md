@@ -56,6 +56,8 @@ nobody has to ask you to turn something on and send the log again.
 | `HALF INSTALLED: file has no texture` | A clothing model with no matching texture anywhere. Copy the mod's `.ytd` files in beside the `.ydd` |
 | `HALF INSTALLED: a is yours but b is not` | The model has a close-up copy (`_hi`) and only one of the two is yours, so the original shows at some distances |
 | `Texture pool is N% full` | Texture memory is nearly used up. The line says whether your files or the server are the reason |
+| `What fills texture memory: ...` | How much is the server's, the game's own and yours, how much nothing uses, and the biggest server resources and files. The full list of server files is saved in `texoverride_server_files.csv`, next to the log |
+| `Texture cleanup: memory is N% full ...` | `cleanup` is on and lets go of files nothing uses. The line after it says how much, and how much of it the game loaded again |
 | `STUTTER: N ms = ...` | One frame took much longer than usual, and what the game was doing. `WHOLE PC N% BUSY` at the end means the processor was full, so look for another program that is running |
 | `Last minute: N fps ...` | Frame rate, stutters and texture memory over the last minute |
 | `this PC: ...` | How busy all programs together kept your PC in that minute, and how much graphics memory the game used |

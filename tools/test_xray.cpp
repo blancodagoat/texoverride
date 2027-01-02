@@ -9,9 +9,17 @@
 static XrayData sample()
 {
     XrayData d;
-    d.version = "0.8.30"; d.key = "F11";
+    d.version = "0.8.32"; d.key = "F11";
     d.usedGb = 6.1; d.capGb = 8.8; d.yoursGb = 0.31;
     for (int i = 0; i < 60; ++i) d.history.push_back(0.52f + 0.003f * i + (i % 7) * 0.004f);
+    const uint64_t MB = 1 << 20;
+    d.mem.ready = d.mem.named = d.mem.knowsUnused = true;
+    d.mem.server = 2700 * MB; d.mem.game = 1900 * MB; d.mem.yours = 318 * MB; d.mem.unused = 1240 * MB;
+    d.mem.knowsKinds = true;
+    const uint64_t sk[] = { 1900, 420, 260, 100, 20 }, gk[] = { 1350, 380, 60, 95, 15 };
+    for (int i = 0; i < kMemKinds; ++i) { d.mem.serverKinds[i] = sk[i] * MB; d.mem.gameKinds[i] = gk[i] * MB; }
+    d.mem.resources = { { "example_vehicles", 912 * MB }, { "example_clothing", 640 * MB }, { "example_mlo_hospital", 388 * MB }, { "example_weapons", 121 * MB }, { "example_props", 74 * MB } };
+    d.mem.files = { { "example_sedan.ytd", 85 * MB }, { "example_truck+hi.ytd", 64 * MB }, { "hospital_txd.ytd", 43 * MB }, { "a_very_long_texture_dictionary_name.ytd", 32 * MB }, { "pd_vest.ytd", 21 * MB } };
     d.claimed = true; d.files = 356; d.held = 352; d.inMemory = 41; d.notYours = 2; d.halfTotal = 1;
     auto add = [&](Owner o, const char* s, double mb, int age) { XrayRow r; r.owner = o; r.slot = s; r.mb = mb; r.age = age; d.rows.push_back(r); };
     add(Owner::Yours, "mp_m_freemode_01/jbib_diff_001_a_uni.ytd", 5.3, 1);
@@ -81,9 +89,15 @@ int main(int argc, char** argv)
     while (full.rows.size() < kXrayRows) full.rows.push_back(full.rows[6]);
     while (full.halves.size() < kXrayHalves) full.halves.push_back(std::string(200, 'x'));
     full.held = full.files = full.inMemory = 99999; full.notYours = 9999; full.halfTotal = 9999;
-    XrayData none;
+    full.usedGb = 24; full.mem.server = full.mem.game = full.mem.yours = full.mem.mods = full.mem.unused = 1023ull << 20;
+    for (auto& i : full.mem.resources) i = { std::string(200, 'r'), 1023ull << 20 };
+    for (auto& i : full.mem.files) i = { std::string(200, 'f'), 1023ull << 20 };
+    for (int i = 0; i < kMemKinds; ++i) full.mem.serverKinds[i] = full.mem.gameKinds[i] = 1023ull << 20;
+    XrayData none, counting = sample(), nameless = sample();
+    counting.mem = MemUse{};
+    nameless.mem.resources.clear(); nameless.mem.files.clear();
     for (auto& size : { std::pair<int, int>{ 1920, 1080 }, { 1280, 720 }, { 1024, 768 }, { 3840, 2160 }, { 3440, 1440 }, { 640, 480 }, { 1080, 1920 } })
-        for (const XrayData* d : { &full, &none }) inside(*d, size.first, size.second);
+        for (const XrayData* d : { &full, &none, &counting, &nameless }) inside(*d, size.first, size.second);
     inside(sample(), 1920, 1080);
 
     puts("xray: 5 groups ok");

@@ -27,8 +27,10 @@ enum ClaimResult {
 const char* strStatusText(uint32_t flags);
 void resolveOccupiedSlotExports();   // Setup(), and again later if FiveM's DLL was not loaded yet
 void slotMemoryCost(uint32_t id, uint64_t* virt, uint64_t* phys);
+uint64_t slotModelSize(uint32_t id);   // the half of a loaded file that is not pictures: for a model, mostly its shape
 uint32_t targetStreamingId(const char* slot, int* why = nullptr);
 bool validStreamingId(uint32_t id);
+bool rawFileName(uint32_t handle, char* out, size_t size);   // game main thread: the loose file a handle reads
 // The slot the game reads for this file. A name can own two; the one in memory is the one in use.
 uint32_t slotInUse(const Ov& ov);
 

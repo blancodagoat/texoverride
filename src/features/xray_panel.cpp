@@ -86,6 +86,64 @@ std::wstring size(double gb) { return gb < 1 ? fmt("%.0f MB", gb * 1024) : fmt("
 
 std::wstring num(int n) { return std::to_wstring(n); }
 
+// What fills texture memory: a line of totals, then the server's biggest on the left by resource
+// and on the right by file.
+float memBlock(Painter& p, const XrayData& d, float y, float row)
+{
+    const MemUse& m = d.mem;
+    if (!m.ready) { p.text(0, y, L"Counting what fills it...", kDim); return y + row * 1.5f; }
+    int col = 0;
+    auto part = [&](uint64_t bytes, const wchar_t* what, Rgba c) {
+        const std::wstring n = widen(memSize(bytes));
+        p.text(col, y, n, c);
+        col += (int)n.size() + 1;
+        p.text(col, y, what, kDim);
+        col += (int)wcslen(what) + 2;
+    };
+    part(m.server, L"server", kWarn);
+    part(m.game, L"game", kText);
+    part(m.yours, L"yours", kAccent);
+    if (m.mods) part(m.mods, L"mods", kText);
+    part(m.unknown((uint64_t)(d.usedGb * 1073741824.0)), L"unknown", kText);
+    y += row;
+    if (m.knowsUnused) {
+        col = 0;
+        part(m.unused, L"of that is loaded but not in use right now", kText);
+        y += row;
+    }
+    y += row * 0.3f;
+    if (m.knowsKinds) {
+        static const wchar_t* const heads[kMemKinds] = { L"TEXTURES", L"MAP, PROPS", L"CLOTHES", L"CARS", L"OTHER" };
+        auto kinds = [&](const wchar_t* who, const uint64_t* k, Rgba c) {
+            p.text(0, y, who, kDim);
+            for (int i = 0; i < kMemKinds; ++i) p.textRight(22 + i * 13, y, widen(memSize(k[i])), c);
+            y += row;
+        };
+        for (int i = 0; i < kMemKinds; ++i) p.textRight(22 + i * 13, y, heads[i], kDim);
+        y += row;
+        kinds(L"server", m.serverKinds, kWarn);
+        kinds(L"game", m.gameKinds, kText);
+        y += row * 0.3f;
+    }
+    const size_t lines = std::max(m.resources.size(), m.files.size());
+    if (lines) {
+        p.text(0, y, L"BIGGEST SERVER RESOURCES", kDim);
+        p.text(38, y, L"BIGGEST SERVER FILES", kDim);
+        y += row;
+    }
+    auto item = [&](const std::vector<MemItem>& v, size_t i, int at, int end) {
+        if (i >= v.size()) return;
+        p.text(at, y, fit(v[i].name, 26), kText);
+        p.textRight(end, y, widen(memSize(v[i].bytes)), kWarn);
+    };
+    for (size_t i = 0; i < lines; ++i) {
+        item(m.resources, i, 0, 35);
+        item(m.files, i, 38, kCols);
+        y += row;
+    }
+    return y + row * 0.5f;
+}
+
 } // namespace
 
 std::vector<DrawCmd> layoutXray(const XrayData& d, int screenW, int screenH)
@@ -130,6 +188,7 @@ std::vector<DrawCmd> layoutXray(const XrayData& d, int screenW, int screenH)
         y += tall + 3 * s;
         p.text(0, y, L"last minute", kDim);
         y += row * 1.5f;
+        y = memBlock(p, d, y, row);
     }
 
     // one line of counts

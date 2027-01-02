@@ -204,6 +204,9 @@ int main()
     assert(g_set.xray == "f11" && g_set.stutterLog);
     wipe(); launch(); readOnly();
     assert(g_set.xray == "f11" && g_set.stutterLog);
+    assert(!g_set.cleanup);
+    wipe(); put("_settings.txt", "cleanup = yes\n"); readOnly(); assert(g_set.cleanup && !g_set.cleanupMax);
+    wipe(); put("_settings.txt", "cleanup = max\n"); readOnly(); assert(g_set.cleanup && g_set.cleanupMax);
     wipe(); put("_settings.txt", "xray = no\nstutter_log = No\n"); readOnly();
     assert(vkFromName(g_set.xray) == 0 && !g_set.stutterLog);
     wipe(); put("_settings.txt", "xray = banana\nstutter_log = maybe\n"); readOnly();

@@ -49,8 +49,8 @@ static bool firstSaid(std::set<std::string>& said, const std::string& key)
     return said.insert(key).second;
 }
 
-// rage::strStreamingInfo packs three things into that second dword (Rockstar streamingdefs.h,
-// cross-checked against Cfx's ReleaseObject(idx, 0xF1)):
+// rage::strStreamingInfo packs three things into that second dword (the
+// flag mask matches Cfx's ReleaseObject(idx, 0xF1)):
 //   bits 0-1   status: 0 NOTLOADED, 1 LOADED, 2 LOADREQUESTED, 3 LOADING
 //   bits 2-15  dependent count
 //   bits 16-31 STRFLAGs: DONTDELETE 1<<0, FORCE_LOAD 1<<1, PRIORITY_LOAD 1<<2, LOADSCENE 1<<3,
@@ -162,6 +162,22 @@ void slotMemoryCost(uint32_t id, uint64_t* virt, uint64_t* phys)
     }
 }
 
+// The slot's own size in system memory, without the files it depends on. Called the way FiveM's
+// streaming memory window does it (StreamingDebug.cpp): no block map, no flag.
+typedef uint64_t (*ComputeVirtSize_t)(void* entry, uint32_t idx, void* map, bool flag);
+static ComputeVirtSize_t g_virtSizeFn = nullptr;
+static bool g_virtSizeTried = false;   // game main thread only
+uint64_t slotModelSize(uint32_t id)
+{
+    if (!g_virtSizeTried) {
+        g_virtSizeTried = true;
+        g_virtSizeFn = (ComputeVirtSize_t)cfxSymbol("gta-streaming-five.dll", "?ComputeVirtualSize@StreamingDataEntry@@QEAA_KIPEAX_N@Z");
+    }
+    if (!g_virtSizeFn || !validStreamingId(id)) return 0;
+    __try { return g_virtSizeFn(&g_mgr->entries[id], id, nullptr, false); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+
 // Contains no C++ objects so the virtual lookup can be isolated behind SEH. XBRVirtual inserts
 // six methods at build 2802, making FindSlot vtable entry 8 there and entry 2 on older builds.
 static const uint32_t kLookupFault = 0xFFFFFFFE;
@@ -265,6 +281,42 @@ static bool localRawHandle(const char* file, uint32_t* handle)
             return true;
         }
         return false;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+// What FiveM calls the loose file a handle reads. Collection 0 is the game's raw streamer, 1 is
+// FiveM's second one, for .ytd (Cfx's Streaming.cpp). Both are the same class, so the list of names
+// sits at the same place in both, and FiveM's two exports say where: one gives the list of number 0,
+// the other the object it is in (0x5B0 apart in the DLL of 2026-12-30). Game main thread, which is
+// where FiveM adds to the lists. False when there is no name.
+typedef uint8_t* (*GetRawStreamerByIndex_t)(uint16_t);
+bool rawFileName(uint32_t handle, char* out, size_t size)
+{
+    static bool tried = false;
+    static GetRawStreamerByIndex_t byIndex = nullptr;
+    if (!tried) {
+        tried = true;
+        byIndex = (GetRawStreamerByIndex_t)cfxSymbol("gta-streaming-five.dll",
+            "?GetRawStreamerByIndex@streaming@@YAPEAVfiCollection@rage@@G@Z");
+        if (!byIndex || !g_getRawEntriesFn) LOG_DEBUG(LogCategory::Audit, "X-ray panel: this FiveM does not say where server files come from, so they have no names");
+    }
+    const uint32_t from = handle >> 16, index = handle & 0xFFFF;
+    if (!byIndex || !g_getRawEntriesFn || from > 1 || !index || !size) return false;
+    __try {
+        const uint8_t* first = byIndex(0);
+        const uint8_t* mine = byIndex((uint16_t)from);
+        const uint8_t* list = (const uint8_t*)g_getRawEntriesFn();
+        if (!first || !mine || list <= first || list - first > 0x1000) return false;
+        const RawEntriesView* entries = (const RawEntriesView*)(mine + (list - first));
+        if (entries->count > 65535 || index >= entries->count) return false;
+        const RawEntryView* chunk = entries->memory[index / 1024];
+        const char* name = chunk ? chunk[index % 1024].fileName : nullptr;
+        if (!name) return false;
+        size_t n = 0;
+        while (n + 1 < size && name[n]) { out[n] = name[n]; ++n; }
+        out[n] = 0;
+        return n != 0;
     }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }

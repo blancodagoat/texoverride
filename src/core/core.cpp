@@ -16,6 +16,10 @@
 #include "features/live_reload.h"
 #include "features/clean_shot.h"
 #include "features/xray.h"
+#include "features/mem_sweep.h"
+#include "streaming/slot_type.h"
+#include "streaming/cleanup.h"
+#include "streaming/game_files.h"
 #include "features/stutter.h"
 #include "features/xray_panel.h"
 #include "MinHook.h"
@@ -383,6 +387,9 @@ static void locateRuntimePatterns()
     }
     else LOG_WARN(LogCategory::Core, "Streaming manager pattern NOT FOUND; overrides will register but cannot re-assert");
     locateRawStreamer();
+    memSweepLocate();
+    slotTypeLocate();
+    cleanupLocate();
 }
 
 // Order matters. The budget is decided before the scan, not after: on a big pack the scan runs
@@ -437,6 +444,7 @@ static void connectFirstLoad()
     cfxConnect(ev, [] {
         LOG_DEV(LogCategory::Core, "OnFirstLoadCompleted fired (idsReady=%ld)", (long)g_idsReady);
         InterlockedExchange(&g_firstLoadDone, 1);
+        gameFilesLoaded();
         // The hook normally claims. claimFallbackTick does it about a minute from now if it never
         // gets the chance, so this line explains the gap in the log.
         if (!g_off && !g_idsReady && !g_ovs.empty())
@@ -758,6 +766,7 @@ static void Setup()
     if (!g_off) {
         connectFramePump();
         connectFirstLoad();
+        connectGameFiles();
         connectShotGate();
         connectXray();
         connectStutter();

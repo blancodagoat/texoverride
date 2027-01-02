@@ -12,6 +12,9 @@ void* cfxSymbol(const char* dll, const char* mangled);
 // null or the node could not be allocated; the caller is expected to have a fallback.
 bool cfxConnect(void* fwEventObject, std::function<bool()> fn);
 
+// The same, but our handler runs after every one already there. Setup() only, like cfxConnect.
+bool cfxConnectLast(void* fwEventObject, std::function<bool()> fn);
+
 // A node of ours that is NOT on any event yet, for cfxDetachOwned to put in a parked node's
 // place. Allocated once, never freed. Returns null if the allocation failed.
 void* cfxMakeNode(void* fwEventObject, std::function<bool()> fn, int order);

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.8.32 (2027-01-02)
+
+- The F11 panel now shows what fills texture memory. It splits it into the server's files, the game's own and
+  yours, and says how much of it nothing is using. The server's and the game's part are split again into textures,
+  map and props, clothes and cars. Below that are the server resources and files that take the most.
+  "Unknown" is memory the game counts but no loaded file explains.
+- The same numbers go into the log when you open the panel, when texture memory passes 90%, and every five
+  minutes while it stays there. If you lose textures, that line shows what was in memory at the time.
+- New file `texoverride_server_files.csv`, next to the log. It lists every server file seen in texture memory,
+  with the resource it is from, its size, its biggest texture and how much of it is stored uncompressed.
+  If you work on the server, open it as a spreadsheet to see which files to make smaller.
+- New setting `cleanup`, off by default. With `cleanup = yes` the plugin lets go of textures the game no longer
+  uses, a few at a time, once texture memory is 85% full.
+  `cleanup = max` does the same for map models and cars. It also starts when the game is close to the number of
+  files it can hold, because the game crashes when it gets there. This makes room, but it does not stop every
+  texture loss.
+- You can now replace the sky (`skydome.ytd`), the game's shared graphics textures (such as `graphics.ytd` and
+  `water.ytd`) and the `.dat` files that change how the game looks (such as `visualsettings.dat` and
+  `bloodfx.dat`).
+  Put them anywhere in `tex_overrides` and restart FiveM. `.dat` files with game rules, such as `materials.dat`,
+  are still refused. This part has not been tried in a live game yet, so send your log if one does not show.
+
+Your `_settings.txt` does not get the new line by itself. Add `cleanup = yes` or `cleanup = max` to turn it on.
+
 ## 0.8.31 (2026-12-30)
 
 - New in game panel: press F11 to see which of your files the game has loaded, whose copy each one is, and how

@@ -1,5 +1,6 @@
 #include "features/xray.h"
 #include "features/xray_panel.h"
+#include "features/mem_sweep.h"
 #include "core/cfx.h"
 #include "core/logger.h"
 #include "core/settings.h"
@@ -60,6 +61,7 @@ static void look(ULONGLONG now)
     d->usedGb = used / 1073741824.0;
     d->capGb = cap / 1073741824.0;
     d->history = g_history;
+    d->mem = memUseNow();
 
     struct Pick { size_t i; Owner owner; };
     std::vector<Pick> picks;
@@ -125,6 +127,7 @@ static void look(ULONGLONG now)
 
 void xrayTick()
 {
+    memSweepTick(g_open != 0);
     if (!g_key) return;
     static bool held = false;
     static ULONGLONG nextLook = 0, nextSample = 0;

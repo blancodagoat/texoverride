@@ -22,6 +22,9 @@ enum class LogCategory {
     Update
 };
 
+// Whose copy of a file it is.
+enum class Owner { Yours, Server, Mods, Game };
+
 struct Ov {
     const char* slot = nullptr;   // the streaming key, lowercase
     const char* file = nullptr;   // the file on disk, forward slashes, UTF-8: the form the game takes

@@ -150,6 +150,8 @@ again. Files already showing in game stay until you restart, so restart FiveM af
 | Firearms | straight in | `.ydr` `.ytd` |
 | Props | straight in | `.ydr` `.yft` `.ytd` |
 | Vehicles | straight in | `.yft` `.ydr` `.ytd` |
+| Sky and graphics textures | straight in, with the game's own name, such as `skydome.ytd` | `.ytd` |
+| Graphics settings files | straight in, with the game's own name, such as `visualsettings.dat` | `.dat` |
 
 ### What this plugin cannot do: body skin and face overlays
 
@@ -270,8 +272,9 @@ notes and the plugin skips them.
 | `texture_budget` | `auto`, `game`, or a number of GB |
 | `auto_update` | Installs new versions without asking |
 | `hide_overlay` | Keys that take FiveM's corner text off the screen for a moment (`printscreen`, `f1` to `f12`, a letter, a digit), or `always` |
-| `xray` | Key that opens a panel with your files, whose copy the game is showing and how full texture memory is. `f11` unless you change it, `no` for none |
+| `xray` | Key that opens a panel with your files, whose copy the game is showing and what fills texture memory. `f11` unless you change it, `no` for none |
 | `stutter_log` | On unless you say `no`. Writes stutters and the frame rate of every minute into the log |
+| `cleanup` | Off unless you turn it on. `yes` lets go of textures nothing uses once texture memory is 85% full. `max` also does map models and cars |
 
 `yes`, `on`, `true` and `1` all mean on, `no`, `off`, `false` and `0` all mean off. Capital letters
 do not matter.

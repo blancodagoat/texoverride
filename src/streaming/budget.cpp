@@ -1,4 +1,6 @@
 #include "streaming/budget.h"
+#include "features/stutter.h"
+#include "streaming/cleanup.h"
 #include "core/state.h"
 #include "core/logger.h"
 #include "core/utils.h"
@@ -283,7 +285,11 @@ void poolBeat()
     g_poolCap = ceiling;
 
     double pct = used * 100.0 / ceiling;
-    LOG_DEV(LogCategory::Audit, "pool %.2f GB of %.2f GB (%.1f%%)", used / 1073741824.0, ceiling / 1073741824.0, pct);
+#ifdef TEXOVERRIDE_DEV
+    int waiting = 0; uint32_t files = 0;
+    streamerCounts(&waiting, &files);
+    LOG_DEV(LogCategory::Audit, "pool %.2f GB of %.2f GB (%.1f%%), %d files on their way, %u loaded, %d freed pieces waiting", used / 1073741824.0, ceiling / 1073741824.0, pct, waiting, files, cleanupWaiting());
+#endif
     if (!g_poolSaid) {
         g_poolSaid = true;
         LOG_INFO(LogCategory::Audit, "Texture pool: %.1f GB of %.1f GB in use (%.0f%%)",

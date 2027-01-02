@@ -26,6 +26,16 @@ It can only replace something that already exists. It cannot add:
 
 **Instead:** use the mod as the `mods` folder package it came as.
 
+## Most `.dat` files
+
+Only `.dat` files that change how the game looks are loaded: `visualsettings.dat`, `hudcolor.dat`,
+`distantlights.dat`, `distantlights_hd.dat`, `vfx.dat`, `decals.dat`, `decals_cs.dat`, `ptxclipregions.dat`, and
+the effect files `bloodfx`, `entityfx`, `explosionfx`, `firefx`, `liquidfx`, `materialfx`, `scriptfx`,
+`weaponfx` and `wheelfx`. Any other `.dat` gets a `SKIP` line in the log.
+
+These files, and sky and graphics textures such as `skydome.ytd`, are read once while the game starts. Restart
+FiveM after you add, change or remove one.
+
 ## Sounds
 
 Gun sounds and other audio (`.awc` files) are not loaded the way models and textures are, so the

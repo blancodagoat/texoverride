@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/types.h"
+#include "features/mem_use.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -18,7 +19,6 @@ void trackCopy(Ov& ov, uint32_t which, uint32_t handle, uint32_t status);
 void copyWasThereFirst(Ov& ov, uint32_t which);
 bool copyIsNotYours(const Ov& ov, uint32_t which);   // what is in memory there was read from somebody else's file
 
-enum class Owner { Yours, Server, Mods, Game };
 Owner copyOwner(const Ov& ov);
 
 // ---- the panel ----
@@ -32,6 +32,7 @@ struct XrayRow {
 struct XrayData {
     std::string version, key;
     double usedGb = 0, capGb = 0, yoursGb = 0;
+    MemUse mem;                        // what fills it, from the last full count
     std::vector<float> history;        // 0..1 of the ceiling, oldest first
     bool claimed = false;
     int files = 0, held = 0, inMemory = 0, notYours = 0;

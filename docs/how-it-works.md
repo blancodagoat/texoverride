@@ -43,9 +43,17 @@ hardcodes struct offsets. Instead it fingerprints your file's preset name hashes
 values against memory, and writes only after at least 70% of the presets match exactly. Applied
 values are re-asserted once a second, like the handles.
 
-Two parts only look and change nothing in the game. The x-ray panel (`xray`) reads the plugin's own
-slots in that table and draws the result with FiveM's text renderer. `stutter_log` measures frame times
+Two parts only look and change nothing in the game. The x-ray panel (`xray`) reads that
+table, the sizes of the loaded files and FiveM's names for server files, and draws the result with FiveM's text
+renderer. The same count goes into the log when texture memory passes 90%, and every five minutes while it stays there.
+At the same moments the server's files are saved in `texoverride_server_files.csv`, with the size and format of the
+textures in them. That file stays on your PC. `stutter_log` measures frame times
 at FiveM's frame events and writes slow frames into the log, with how busy the game and the PC were.
+
+`cleanup` does change something, and is off unless you turn it on. It goes through the loaded files and picks the ones
+nothing is using and nothing has used for a while. For each one it asks the game whether it can be let go, and only
+then tells the game to let go of it. Both questions go through functions FiveM exports for this. Your own files are left alone,
+and a file the game soon loads again is left alone after that. It does a few files at a time, so you should not notice it.
 
 The hook is installed without suspending any threads, and the timing is what makes that safe:
 FiveM loads `.asi` plugins in `LauncherInterface::PostLoadGame`, before the game's entry point has

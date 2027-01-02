@@ -38,7 +38,7 @@ void connectStutter()
 
 // streaming::Manager in FiveM's Streaming.h: requests on their way at 0x1E0, and the length of
 // the loaded list at 264 (PatchExtendedBudgeting.cpp), which stops all loading at 30,000.
-static bool streamerCounts(int* pending, uint32_t* loaded)
+bool streamerCounts(int* pending, uint32_t* loaded)
 {
     __try {
         *pending = *(int*)((uint8_t*)g_mgr + 0x1E0);
